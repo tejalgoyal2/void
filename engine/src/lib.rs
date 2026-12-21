@@ -1,6 +1,7 @@
 //! The engine behind Void. It reads the disk and never writes to it.
 
 pub mod apps;
+pub mod files;
 pub mod know;
 pub mod scan;
 
@@ -10,11 +11,19 @@ use scan::Node;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
+use std::path::PathBuf;
 
 pub struct Library {
     pub home: String,
     pub root: Node,
     pub apps: Vec<App>,
+    /// What the root folder is called on screen: "" for the Mac, "/Volumes/X" for a drive.
+    pub prefix: String,
+    /// Put in front of a screen path to reach it on disk.
+    base: String,
+    system: u64,
+    pub locked: u64,
+    pub seconds: f32,
 }
 
 #[derive(Serialize)]
@@ -30,6 +39,13 @@ pub struct Summary {
     /// How long the scan took.
     pub seconds: f32,
     pub full_disk_access: bool,
+}
+
+#[derive(Serialize)]
+pub struct Rescan {
+    pub before: u64,
+    pub after: u64,
+    pub gone: bool,
 }
 
 #[derive(Serialize)]
@@ -93,22 +109,65 @@ const TOOLS: &[(&str, &[&str])] = &[
 ];
 
 impl Library {
-    pub fn new(home: &str, root: Node) -> Self {
-        Library { home: home.to_string(), root, apps: apps::installed(home) }
+    /// The Mac's own disk.
+    pub fn mac(home: &str, root: Node) -> Self {
+        Library {
+            home: home.to_string(),
+            root,
+            apps: apps::installed(home),
+            prefix: String::new(),
+            base: scan::DATA.to_string(),
+            system: scan::system_bytes(),
+            locked: 0,
+            seconds: 0.0,
+        }
     }
 
-    pub fn summary(&self, locked: u64) -> Summary {
-        let (total, free) = scan::disk();
+    /// An external drive.
+    pub fn drive(home: &str, path: &str, root: Node) -> Self {
+        Library { home: home.to_string(), root, apps: Vec::new(), prefix: path.to_string(), base: String::new(), system: 0, locked: 0, seconds: 0.0 }
+    }
+
+    pub fn real(&self, path: &str) -> PathBuf {
+        PathBuf::from(format!("{}{}", self.base, path.trim_end_matches('/')))
+    }
+
+    /// "/Users/me" -> ["Users", "me"], counted from this disk's root.
+    fn parts<'a>(&self, path: &'a str) -> Option<Vec<&'a str>> {
+        let rest = path.strip_prefix(&self.prefix)?;
+        (rest.is_empty() || rest.starts_with('/')).then(|| rest.split('/').filter(|s| !s.is_empty()).collect())
+    }
+
+    fn find(&self, path: &str) -> Option<&Node> {
+        self.root.find(&self.parts(path)?.join("/"))
+    }
+
+    pub fn summary(&self) -> Summary {
+        let on_mac = self.prefix.is_empty();
+        let (total, free) = scan::space(if on_mac { scan::DATA } else { &self.prefix });
         Summary {
             total,
             free,
             measured: self.root.size,
-            system: scan::system_bytes(),
+            system: self.system,
             files: self.root.files,
-            locked,
-            seconds: 0.0,
-            full_disk_access: scan::has_full_disk_access(&self.home),
+            locked: self.locked,
+            seconds: self.seconds,
+            full_disk_access: !on_mac || scan::has_full_disk_access(&self.home),
         }
+    }
+
+    /// Put a freshly scanned folder in place of the old one. `None` means it's gone.
+    pub fn replace(&mut self, path: &str, fresh: Option<Node>) -> Rescan {
+        let before = self.find(path).map_or(0, |n| n.size);
+        let after = fresh.as_ref().map_or(0, |n| n.size);
+        let gone = fresh.is_none();
+        let parts = self.parts(path).unwrap_or_default();
+        self.root.replace(&parts, fresh);
+        if self.prefix.is_empty() {
+            self.apps = apps::installed(&self.home);
+        }
+        Rescan { before, after, gone }
     }
 
     fn item(&self, name: String, path: String, size: u64, is_dir: bool, locked: bool) -> Item {
@@ -124,14 +183,14 @@ impl Library {
     /// One folder's contents, biggest first. Hidden files included.
     pub fn folder(&self, path: &str) -> Option<Folder> {
         let path = path.trim_end_matches('/');
-        let node = self.root.find(path)?;
+        let node = self.find(path)?;
         let mut items: Vec<Item> = node
             .dirs
             .iter()
             .map(|d| self.item(d.name.clone(), format!("{path}/{}", d.name), d.size, true, d.locked))
             .collect();
 
-        let mut files: Vec<(String, u64)> = fs::read_dir(scan::real(path))
+        let mut files: Vec<(String, u64)> = fs::read_dir(self.real(path))
             .map(|entries| {
                 entries
                     .flatten()
@@ -244,7 +303,7 @@ impl Library {
     }
 
     pub fn details(&self, path: &str) -> Details {
-        let real = scan::real(path);
+        let real = self.real(path);
         let mut kinds: HashMap<String, u64> = HashMap::new();
         let mut stack = vec![real.clone()];
         let mut budget = 60_000;
@@ -268,7 +327,7 @@ impl Library {
         kinds.sort_by(|a, b| b.1.cmp(&a.1));
         kinds.truncate(4);
 
-        let (size, newest) = match self.root.find(path) {
+        let (size, newest) = match self.find(path) {
             Some(n) => (n.size, n.newest),
             None => fs::symlink_metadata(&real)
                 .map(|m| (scan::on_disk(&m), std::os::unix::fs::MetadataExt::mtime(&m)))

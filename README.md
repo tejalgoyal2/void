@@ -14,18 +14,23 @@ Void is read-only. It has no delete button.
 
 | Tab | What you get |
 |---|---|
-| **apps** | Everything belonging to one app, added together: the app, its data, its caches |
-| **folders** | The whole disk, hidden folders included |
+| **apps** | Everything belonging to one app, added together |
+| **folders** | The whole disk, hidden folders included, with plain names |
+| **files** | Your biggest files: videos, photos, audio, zips, installers, documents |
 | **reclaimable** | Large things that can be rebuilt or downloaded again |
 
-Select anything to see:
+Click anything for one line on what it is. **More** shows what happens if you delete it and which programs have it open.
 
-- what it is and which app it belongs to
-- what happens if you delete it, and how to get it back
-- what kind of files are inside
-- which running programs are using it
+- Plug in a drive and it appears at the top. Scan it the same way.
+- Changed something? Rescan just that folder.
+- Void never guesses that a stranger is safe to delete. If it can't identify something, it says so.
 
-Each folder is labelled `safe`, `re-downloads`, `careful`, `keep` or `unknown`. If Void can't identify something, it says so. It does not guess that a stranger is safe to delete.
+| Do this | With |
+|---|---|
+| Back, forward | Mouse side buttons, or ⌘[ and ⌘] |
+| Select, open | ↑ ↓, then Enter or → |
+| Up a folder | ⌘↑ |
+| Rescan here | ⌘R |
 
 ## Install
 

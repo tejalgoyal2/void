@@ -14,6 +14,15 @@ pub const DATA: &str = "/System/Volumes/Data";
 /// "This file lives in the cloud". Opening such a folder would download it.
 const SF_DATALESS: u32 = 0x4000_0000;
 
+/// Files at least this big are remembered by name, for the "files" screen.
+pub const BIG: u64 = 1_000_000;
+
+pub struct BigFile {
+    pub name: String,
+    pub size: u64,
+    pub changed: i64,
+}
+
 pub struct Node {
     pub name: String,
     pub size: u64,
@@ -21,6 +30,7 @@ pub struct Node {
     pub newest: i64,
     pub locked: bool,
     pub dirs: Vec<Node>,
+    pub big: Vec<BigFile>,
 }
 
 #[derive(Default)]
@@ -40,10 +50,6 @@ pub fn on_disk(m: &fs::Metadata) -> u64 {
     m.blocks() * 512
 }
 
-pub fn scan(progress: &Progress) -> Node {
-    scan_at(Path::new(DATA), progress)
-}
-
 pub fn scan_at(root: &Path, progress: &Progress) -> Node {
     let dev = fs::metadata(root).map(|m| m.dev()).unwrap_or(0);
     let seen = Mutex::new(HashSet::new());
@@ -55,7 +61,7 @@ pub fn scan_at(root: &Path, progress: &Progress) -> Node {
 }
 
 fn walk(path: &Path, name: String, dev: u64, seen: &Mutex<HashSet<u64>>, p: &Progress) -> Node {
-    let mut node = Node { name, size: 0, files: 0, newest: 0, locked: false, dirs: Vec::new() };
+    let mut node = Node { name, size: 0, files: 0, newest: 0, locked: false, dirs: Vec::new(), big: Vec::new() };
     let Ok(entries) = fs::read_dir(path) else {
         node.locked = true;
         p.locked.fetch_add(1, Relaxed);
@@ -81,6 +87,9 @@ fn walk(path: &Path, name: String, dev: u64, seen: &Mutex<HashSet<u64>>, p: &Pro
         node.files += 1;
         p.files.fetch_add(1, Relaxed);
         p.bytes.fetch_add(bytes, Relaxed);
+        if bytes >= BIG {
+            node.big.push(BigFile { name: entry.file_name().to_string_lossy().into_owned(), size: bytes, changed: m.mtime() });
+        }
     }
     node.dirs = subdirs
         .into_par_iter()
@@ -102,11 +111,43 @@ impl Node {
             .filter(|s| !s.is_empty())
             .try_fold(self, |node, part| node.dirs.iter().find(|d| d.name == part))
     }
+
+    /// Swap in a freshly scanned folder, or drop one that's gone, and fix every
+    /// total above it. False if the folder around it isn't in the tree.
+    pub fn replace(&mut self, parts: &[&str], new: Option<Node>) -> bool {
+        let Some((first, rest)) = parts.split_first() else { return false };
+        let at = self.dirs.iter().position(|d| d.name == *first);
+        let before = at.map_or((0, 0), |i| (self.dirs[i].size, self.dirs[i].files));
+        let after = match (at, rest.is_empty()) {
+            (Some(i), false) => {
+                if !self.dirs[i].replace(rest, new) {
+                    return false;
+                }
+                (self.dirs[i].size, self.dirs[i].files, self.dirs[i].newest)
+            }
+            (None, false) => return false,
+            (at, true) => {
+                if let Some(i) = at {
+                    self.dirs.remove(i);
+                }
+                new.map_or((0, 0, 0), |n| {
+                    let totals = (n.size, n.files, n.newest);
+                    self.dirs.push(n);
+                    totals
+                })
+            }
+        };
+        self.size = self.size - before.0 + after.0;
+        self.files = self.files - before.1 + after.1;
+        self.newest = self.newest.max(after.2);
+        self.dirs.sort_by(|a, b| b.size.cmp(&a.size));
+        true
+    }
 }
 
-/// (total, free) bytes of the disk.
-pub fn disk() -> (u64, u64) {
-    let path = std::ffi::CString::new(DATA).expect("static path");
+/// (total, free) bytes of the disk that holds `path`.
+pub fn space(path: &str) -> (u64, u64) {
+    let Ok(path) = std::ffi::CString::new(path) else { return (0, 0) };
     // SAFETY: statvfs only writes into the zeroed struct we hand it.
     unsafe {
         let mut s: libc::statvfs = std::mem::zeroed();
@@ -115,6 +156,37 @@ pub fn disk() -> (u64, u64) {
         }
         (s.f_blocks as u64 * s.f_frsize, s.f_bavail as u64 * s.f_frsize)
     }
+}
+
+/// An external drive, SD card or disk image that shows up in Finder.
+#[derive(serde::Serialize)]
+pub struct Drive {
+    pub name: String,
+    pub path: String,
+}
+
+pub fn drives() -> Vec<Drive> {
+    let mut list: *mut libc::statfs = std::ptr::null_mut();
+    // SAFETY: getmntinfo points `list` at its own array and returns its length.
+    let mounts = unsafe {
+        let n = libc::getmntinfo(&mut list, libc::MNT_NOWAIT);
+        if n <= 0 {
+            return Vec::new();
+        }
+        std::slice::from_raw_parts(list, n as usize)
+    };
+    mounts
+        .iter()
+        .filter_map(|m| {
+            // SAFETY: the mount point is a NUL-terminated string.
+            let path = unsafe { std::ffi::CStr::from_ptr(m.f_mntonname.as_ptr()) }.to_string_lossy().into_owned();
+            let flags = m.f_flags as i32;
+            // Network shares are left out: slow, and not your storage.
+            let shown = flags & libc::MNT_DONTBROWSE == 0 && flags & libc::MNT_LOCAL != 0;
+            let name = path.strip_prefix("/Volumes/")?.to_string();
+            shown.then_some(Drive { name, path })
+        })
+        .collect()
 }
 
 /// Space used by the other volumes on the same disk: macOS itself, its boot
@@ -181,5 +253,26 @@ mod tests {
 
         assert!(node.size >= 8192 && node.size < 1 << 20, "got {}", node.size);
         assert_eq!(node.find("sub").unwrap().files, 1, "hard link counted twice");
+    }
+
+    #[test]
+    fn rescanning_one_folder_fixes_the_totals() {
+        let dir = std::env::temp_dir().join(format!("void-rescan-{}", std::process::id()));
+        fs::create_dir_all(dir.join("a/b")).unwrap();
+        fs::write(dir.join("a/b/big"), vec![1u8; 2_000_000]).unwrap();
+        fs::write(dir.join("a/keep"), vec![1u8; 8192]).unwrap();
+        let mut tree = scan_at(&dir, &Progress::default());
+        assert_eq!(tree.find("a/b").unwrap().big.len(), 1);
+        let before = tree.size;
+
+        fs::remove_file(dir.join("a/b/big")).unwrap();
+        let fresh = Node { name: "b".into(), ..scan_at(&dir.join("a/b"), &Progress::default()) };
+        assert!(tree.replace(&["a", "b"], Some(fresh)));
+        assert!(before - tree.size >= 2_000_000, "space not given back");
+        assert_eq!(tree.files, 1);
+
+        assert!(tree.replace(&["a", "b"], None));
+        assert!(tree.find("a/b").is_none());
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- **files**: your biggest files, sorted into videos, photos, audio, zips, installers and documents, with a "not changed in a year" filter
+- External drives: scan and browse them like the Mac's own disk
+- Rescan just the folder you're in, without scanning everything again
+- Back and forward with mouse side buttons or keys, and browsing from the keyboard
+- A much shorter side panel, and plain names shown first in folder lists
+
 ## 0.2.1
 
 - The app now passes its signature check however it is unzipped

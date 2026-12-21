@@ -256,6 +256,17 @@ pub fn direct(path: &str, home: &str, apps: &[App]) -> Option<(Info, bool)> {
 
 /// The best answer for any folder, borrowing from the folder around it if needed.
 pub fn explain(path: &str, home: &str, apps: &[App]) -> Info {
+    // Folder rules are about macOS. On another drive we only say where it is.
+    if let Some(rest) = path.strip_prefix("/Volumes/") {
+        return Info {
+            title: rest.rsplit('/').next().unwrap_or(rest).into(),
+            what: "On an external drive.".into(),
+            safety: Safety::Think,
+            if_delete: "It's gone from the drive.".into(),
+            get_back: "Only from a backup.".into(),
+            source: "external",
+        };
+    }
     if let Some((i, _)) = direct(path, home, apps) {
         return i;
     }

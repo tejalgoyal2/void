@@ -55,5 +55,23 @@ aside .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 
 .center { margin: auto; text-align: center; padding: 30px; max-width: 460px; }
 .center h1 { font-size: 34px; letter-spacing: .3em; }
-.center p:last-child { margin-top: 26px; font-size: 11px; }
-.center .button { display: inline-block; margin-top: 18px; padding: 6px 10px; }
+.center .version { margin-top: 26px; font-size: 11px; }
+.center .button { display: block; margin: 18px auto 0; padding: 6px 10px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.drives { display: flex; flex-wrap: wrap; }
+.drives button, .chips button { padding: 3px 10px; border: 1px solid var(--line); color: var(--dim); }
+.drives button.on, .chips button.on { background: var(--green); border-color: var(--green); color: var(--bg); font-weight: 600; }
+nav button.arrow { padding: 6px 10px; color: var(--green); }
+nav button:disabled { color: var(--line); cursor: default; }
+.note { color: var(--green); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 10px; }
+.crumbs .right { margin-left: auto; }
+.crumbs button.button { color: var(--green); }
+.crumbs button.button:hover { color: var(--bg); }
+.crumbs button.toggle { color: var(--text); margin-right: 14px; }
+aside .what { margin-top: 10px; font-size: 14px; }
+aside details { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 10px; }
+aside summary { cursor: pointer; color: var(--dim); }
+aside .row { padding-inline: 4px; margin-top: 6px; }
+footer { padding: 4px 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11px; white-space: pre; overflow: hidden; }
