@@ -17,19 +17,21 @@ cargo test -p engine
 
 # Build a fresh copy somewhere neutral, so the program carries no folder names
 # from this Mac and contains only what is committed.
-build=$(mktemp -d)
+# A fixed, neutral path: a temp folder's name is unique to the Mac that built it.
+build=/Users/Shared/void-build
+mkdir "$build" || fail "$build already exists. Remove it and rerun"
 trap 'rm -rf "$build"' EXIT
 git clone -q . "$build/void"
 "$build/void/scripts/bundle.sh"
 app="$build/void/dist/Void.app"
-! LC_ALL=C grep -a -q "$(whoami)" "$app/Contents/MacOS/void" || fail "the program still contains your username"
+! LC_ALL=C grep -a -q -e "$(whoami)" -e /var/folders/ "$app/Contents/MacOS/void" || fail "the program still contains paths from this Mac"
 codesign --verify --strict "$app"
 
 # The name stays the same across versions, so the download link never changes.
 mkdir -p dist
 zip=dist/Void.zip
 rm -f "$zip"
-ditto -c -k --keepParent "$app" "$zip"
+ditto -c -k --norsrc --noextattr --noacl --keepParent "$app" "$zip"
 (cd dist && shasum -a 256 Void.zip > Void.zip.sha256)
 
 git tag -a "$tag" -m "Void $version"

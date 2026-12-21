@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- The app now passes its signature check however it is unzipped
+- No build folder paths left inside the program
+
 ## 0.2.0
 
 - Runs on Intel Macs as well as Apple silicon (macOS 11 or later)
