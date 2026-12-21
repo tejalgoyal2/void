@@ -1,0 +1,38 @@
+//! Terminal version, handy for checking the numbers. `cargo run --release -p engine --bin scan`
+
+use engine::{scan, Library};
+
+fn gb(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / 1e9)
+}
+
+fn main() {
+    let home = std::env::var("HOME").expect("no HOME");
+    let progress = scan::Progress::default();
+    let start = std::time::Instant::now();
+    let root = scan::scan(&progress);
+    let lib = Library::new(&home, root);
+    let s = lib.summary(progress.locked.load(std::sync::atomic::Ordering::Relaxed));
+    println!("{} files in {:.1}s, {} folders locked, full disk access: {}", s.files, start.elapsed().as_secs_f32(), s.locked, s.full_disk_access);
+    let unseen = (s.total - s.free).saturating_sub(s.measured + s.system);
+    println!("disk {}  free {}  measured {}  macOS {}  couldn't see {}", gb(s.total), gb(s.free), gb(s.measured), gb(s.system), gb(unseen));
+    // `--unknown` lists big folders we still can't explain: the to-do list for know.rs.
+    if std::env::args().any(|a| a == "--unknown") {
+        for at in ["", home.as_str(), &format!("{home}/Library")] {
+            for i in lib.folder(at).map(|f| f.items).unwrap_or_default() {
+                if i.is_dir && i.size > 50_000_000 && i.safety == engine::know::Safety::Unknown {
+                    println!("  {:>9}  {}", gb(i.size), i.path.replace(&home, "~"));
+                }
+            }
+        }
+        return;
+    }
+    println!("\nBY APP");
+    for g in lib.groups().iter().take(12) {
+        println!("  {:>9}  {} ({} places)", gb(g.size), g.name, g.parts.len());
+    }
+    println!("\nEASY WINS");
+    for i in lib.easy_wins().iter().take(14) {
+        println!("  {:>9}  {:?}  {}  {}", gb(i.size), i.safety, i.title, i.path.replace(&home, "~"));
+    }
+}
