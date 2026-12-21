@@ -18,9 +18,9 @@ fn main() {
     println!("disk {}  free {}  measured {}  macOS {}  couldn't see {}", gb(s.total), gb(s.free), gb(s.measured), gb(s.system), gb(unseen));
     // `--unknown` lists big folders we still can't explain: the to-do list for know.rs.
     if std::env::args().any(|a| a == "--unknown") {
-        for at in ["", home.as_str(), &format!("{home}/Library")] {
+        for at in ["", home.as_str(), &format!("{home}/Library"), &format!("{home}/Library/Application Support"), &format!("{home}/Library/Caches"), &format!("{home}/Library/Containers"), "/Library/Application Support"] {
             for i in lib.folder(at).map(|f| f.items).unwrap_or_default() {
-                if i.is_dir && i.size > 50_000_000 && i.safety == engine::know::Safety::Unknown {
+                if i.is_dir && i.size > 30_000_000 && i.safety == engine::know::Safety::Unknown {
                     println!("  {:>9}  {}", gb(i.size), i.path.replace(&home, "~"));
                 }
             }

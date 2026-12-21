@@ -56,6 +56,7 @@ macro_rules! rule {
 #[rustfmt::skip]
 const RULES: &[Rule] = &[
     rule!(broad "/Users", "People", "One folder for each person who uses this Mac.", Keep),
+    rule!("/Users/Shared", "Shared folder", "Files every account on this Mac can reach.", Think, "Other accounts or some games may miss files.", "Only from a backup."),
     rule!(broad "~", "Your home folder", "Everything that's yours: files, settings, and lots of hidden app stuff.", Think),
     rule!(broad "~/Library", "Your app data", "Where apps keep their settings, caches and saved stuff. Normally hidden by macOS.", Think),
     rule!(broad "~/Library/Caches", "Caches", "Temporary copies apps keep so they open faster.", Clear),
@@ -88,7 +89,7 @@ const RULES: &[Rule] = &[
     rule!("~/Downloads", "Downloads", "Stuff you downloaded. Often full of old installers.", Think, "You lose whatever you didn't move elsewhere.", "Download again, if it's still online."),
     rule!("~/Pictures", "Pictures", "Your photos, including the Photos library.", Think, "Photos could be gone for good.", "iCloud or a backup."),
     rule!("~/.Trash", "Trash", "Things you already threw out.", Clear, "That space comes back for real.", "You can't, once emptied."),
-    rule!("~/.ollama", "Ollama AI models", "AI models downloaded to run on your Mac. Each is several GB.", Redownload, "Those models stop working until downloaded again.", "ollama pull <name>"),
+    rule!("~/.ollama", "Ollama AI models", "AI models downloaded to run on your Mac. Each is several GB.", Redownload, "Models stop working until downloaded again. Ones you built yourself are lost.", "ollama pull <name>"),
     rule!("~/.cache", "Tool caches", "Caches from command-line tools.", Redownload, "Tools fetch things again.", "Automatic on next use."),
     rule!("~/.npm", "npm cache", "Copies of JavaScript packages npm downloaded.", Redownload, "Next install is slower.", "Automatic."),
     rule!("~/.cargo", "Rust tools and packages", "Cargo, its installed tools and downloaded crates.", Think, "Installed Rust tools disappear.", "Reinstall Rust."),
@@ -97,7 +98,8 @@ const RULES: &[Rule] = &[
     rule!("~/.claude", "Claude Code data", "Chat history, settings and memory for Claude Code.", Think, "You lose history and settings.", "Only from a backup."),
     rule!("~/.ssh", "SSH keys", "The keys that log you into servers and GitHub.", Keep, "You get locked out.", "Make new keys and add them everywhere."),
     rule!("~/miniconda3", "Miniconda (Python)", "A separate Python with its own packages.", Think, "Python projects using it break.", "Reinstall Miniconda and the packages."),
-    rule!("~/go", "Go packages", "Downloaded Go code and tools.", Redownload, "Go tools need installing again.", "go install / go mod download"),
+    rule!("~/go", "Go workspace", "Go's folder. Can hold your own code under src/, as well as downloads.", Think, "Any code of yours in here is gone.", "Only from git or a backup."),
+    rule!("~/go/pkg/mod", "Go downloaded packages", "Libraries Go fetched for your projects.", Redownload, "Next build downloads them again.", "go mod download"),
     rule!("~/Library/Caches/Homebrew", "Homebrew downloads", "Installers brew already used.", Clear, "Nothing breaks.", "brew downloads again if needed."),
     rule!("~/Library/Caches/go-build", "Go build cache", "Leftovers that make Go builds faster.", Clear, "Next build is slower.", "Automatic."),
     rule!("~/Library/Caches/pip", "Python package cache", "Copies of packages pip downloaded.", Clear, "Next install is slower.", "Automatic."),
@@ -110,9 +112,16 @@ const RULES: &[Rule] = &[
     rule!("~/Library/Application Support/CrossOver", "CrossOver bottles", "Windows apps and games, each in its own 'bottle'. Saves live here too.", Think, "Installed games and their saves are gone.", "Reinstall. Saves only from backup or cloud."),
     rule!("~/Library/Messages", "Messages", "Your iMessage history and attachments.", Think, "Chats and photos in them can be lost.", "iCloud, if it was on."),
     rule!("~/Library/Mail", "Mail", "Email saved on this Mac.", Think, "Mail has to download again, local-only mail is lost.", "From your mail server."),
+    rule!("~/Library/Application Support/com.docker.install", "Docker update download", "A Docker update that was downloaded or half installed.", Redownload, "Docker downloads the update again. Quit Docker first.", "Automatic."),
+    rule!("~/Library/Application Support/Google", "Chrome and Google app data", "Chrome profiles: bookmarks, history, extensions and saved logins.", Think, "You lose anything not synced to your account.", "Sign in again if sync was on."),
+    rule!("~/Library/Application Support/Arc", "Arc browser data", "Profiles, tabs and saved logins for the Arc browser.", Think, "Tabs and settings can be lost.", "Sign in again if sync was on."),
+    rule!("~/Library/Application Support/Notion", "Notion app data", "Local copy and settings for Notion.", Think, "You sign in again. Unsynced changes are lost.", "Sign in; synced pages return."),
+    rule!("/Library/Application Support/GarageBand", "GarageBand sounds", "Instruments and loops GarageBand downloaded.", Redownload, "Sounds go missing until downloaded again.", "GarageBand's sound library."),
+    rule!("/Library/Application Support/Logic", "Logic sounds", "Instruments and loops shared by Logic and GarageBand.", Redownload, "Sounds go missing until downloaded again.", "The app's sound library."),
+    rule!("/Library/Application Support/Adobe", "Adobe shared files", "Files Adobe apps share between each other.", Think, "Adobe apps may stop opening.", "Reinstall the Adobe apps."),
     rule!("~/Library/Mobile Documents", "iCloud Drive", "Local copies of your iCloud files.", Think, "Deleting here deletes from iCloud too.", "iCloud's recently deleted."),
     rule!("~/Library/Keychains", "Passwords", "Your saved passwords and certificates.", Keep, "You lose saved logins.", "iCloud Keychain, maybe."),
-    rule!("~/Library/Developer", "Apple developer stuff", "Xcode builds, simulators and device files.", Redownload, "Xcode rebuilds or downloads again.", "Open Xcode."),
+    rule!("~/Library/Developer", "Apple developer files", "Xcode builds, archives, simulators and device files. Archives of released apps live here.", Think, "Archives and simulator data can't be recreated.", "Only build output comes back by itself."),
     rule!("~/Library/Developer/Xcode/DerivedData", "Xcode build leftovers", "Temporary build output.", Clear, "Next build is slower.", "Automatic."),
 ];
 
@@ -261,6 +270,14 @@ mod tests {
         assert_eq!(explain("/Users/me/.ollama", HOME, &[]).safety, Safety::Redownload);
         let inside = explain("/Users/me/.ollama/models/blobs", HOME, &[]);
         assert_eq!((inside.source, inside.safety), ("inside", Safety::Redownload));
+    }
+
+    #[test]
+    fn places_that_can_hold_your_work_are_never_safe() {
+        for path in ["/Users/me/go", "/Users/me/go/src/mine", "/Users/me/Library/Developer/Xcode/Archives", "/Users/me/Documents/x"] {
+            assert_eq!(explain(path, HOME, &[]).safety, Safety::Think, "{path}");
+        }
+        assert_eq!(explain("/Users/me/go/pkg/mod", HOME, &[]).safety, Safety::Redownload);
     }
 
     #[test]

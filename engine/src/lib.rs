@@ -72,6 +72,8 @@ pub struct Details {
     pub newest: i64,
     /// Biggest file types inside, so an unknown folder gives itself away.
     pub kinds: Vec<(String, u64)>,
+    /// True when the folder was too big to read it all, so `kinds` would mislead.
+    pub sampled: bool,
 }
 
 const SHOWN_FILES: usize = 100;
@@ -242,8 +244,8 @@ impl Library {
         let real = scan::real(path);
         let mut kinds: HashMap<String, u64> = HashMap::new();
         let mut stack = vec![real.clone()];
-        let mut budget = 20_000;
-        while let Some(dir) = stack.pop() {
+        let mut budget = 60_000;
+        while let (true, Some(dir)) = (budget > 0, stack.pop()) {
             let Ok(entries) = fs::read_dir(&dir) else { continue };
             for e in entries.flatten() {
                 if budget == 0 {
@@ -269,13 +271,13 @@ impl Library {
                 .map(|m| (scan::on_disk(&m), std::os::unix::fs::MetadataExt::mtime(&m)))
                 .unwrap_or_default(),
         };
-        Details { info: know::explain(path, &self.home, &self.apps), size, newest, kinds }
+        Details { info: know::explain(path, &self.home, &self.apps), size, newest, kinds, sampled: budget == 0 }
     }
 }
 
 /// Names of running programs that have something open inside this folder.
 pub fn in_use(path: &str) -> Vec<String> {
-    let Ok(out) = std::process::Command::new("/usr/sbin/lsof").args(["-n", "-P", "-F", "pcn"]).output() else {
+    let Ok(out) = std::process::Command::new("/usr/sbin/lsof").args(["+c", "0", "-n", "-P", "-F", "pcn"]).output() else {
         return Vec::new();
     };
     let me = std::process::id().to_string();

@@ -3,12 +3,12 @@
 use engine::{scan, Details, Folder, Group, Item, Library, Summary};
 use std::process::Command;
 use std::sync::atomic::Ordering::Relaxed;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use tauri::State;
 
 #[derive(Default)]
 struct App {
-    library: Arc<Mutex<Option<Library>>>,
+    library: Arc<RwLock<Option<Library>>>,
     progress: Mutex<Arc<scan::Progress>>,
 }
 
@@ -23,7 +23,7 @@ async fn read<T: Send + 'static>(
 ) -> Result<T, String> {
     let library = app.library.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        library.lock().unwrap().as_ref().map(work).ok_or_else(|| "Scan first".to_string())
+        library.read().unwrap().as_ref().map(work).ok_or_else(|| "Scan first".to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -38,7 +38,7 @@ async fn start_scan(app: State<'_, App>) -> Result<Summary, String> {
         let root = scan::scan(&progress);
         let found = Library::new(&home(), root);
         let summary = found.summary(progress.locked.load(Relaxed));
-        *library.lock().unwrap() = Some(found);
+        *library.write().unwrap() = Some(found);
         summary
     })
     .await

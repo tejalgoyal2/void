@@ -133,6 +133,7 @@ async function showApps(list, side) {
     const places = g.parts.length === 1 ? "1 place" : `${g.parts.length} places`;
     list.append(
       row(g.name, places, g.size, max, () => {
+        side.dataset.path = "";
         side.replaceChildren(
           el("h2", { textContent: g.name }),
           el("p", { className: "soft", textContent: `${size(g.size)} in ${places}` }),
@@ -145,8 +146,13 @@ async function showApps(list, side) {
 
 const short = (path) => path.replace(/^\/Users\/[^/]+/, "~");
 
+let latest = 0;
+
 async function showFolders(list, side) {
+  const turn = ++latest;
   const folder = await invoke("folder", { path: state.path });
+  // A newer click already took over.
+  if (turn !== latest) return;
   if (!folder) {
     state.path = "";
     return showFolders(list, side);
@@ -193,6 +199,7 @@ async function showWins(list, side) {
 async function card(side, path) {
   // If you click something else while this loads, the older answer is dropped.
   side.dataset.path = path;
+  side.replaceChildren(el("p", { className: "soft cursor", textContent: "reading" }));
   const d = await invoke("details", { path });
   if (side.dataset.path !== path) return;
 
@@ -218,7 +225,7 @@ async function card(side, path) {
     ...section("what it is", d.info.what),
     ...section("if deleted", d.info.if_delete),
     ...section("to get it back", d.info.get_back),
-    ...section("contents", d.kinds.map(([ext, n]) => `${ext} (${size(n)})`).join(", ")),
+    ...section("contents", d.sampled ? "Too many files to summarise. Open it to look inside." : d.kinds.map(([ext, n]) => `${ext} (${size(n)})`).join(", ")),
     ...section("last changed", d.newest ? new Date(d.newest * 1000).toLocaleDateString() : ""),
     el("h3", { textContent: "in use by" }),
     inUse,
@@ -228,7 +235,8 @@ async function card(side, path) {
   );
 
   const names = await invoke("in_use", { path });
-  inUse.textContent = names.length ? names.join(", ") : "Nothing detected.";
+  inUse.textContent =
+    names.length > 15 ? `${names.length} programs. This is a busy folder.` : names.join(", ") || "Nothing detected.";
 }
 
 welcome();

@@ -1,6 +1,6 @@
 # What people complain about (GitHub issues, Dec 2026)
 
-Read from issue titles, sorted by reactions and comments. Not every thread was opened.
+Read from issue titles of Mole, Pearcleaner, PureMac, SquirrelDisk and dua-cli, sorted by reactions and comments. Not every thread was opened.
 
 | Complaint | Seen in | What we do |
 |---|---|---|
