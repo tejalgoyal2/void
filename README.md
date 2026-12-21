@@ -1,6 +1,10 @@
 # Void
 
+[![What is UBF8T346G9.Office? Know what's filling your Mac before you delete it.](site/og.png)](https://void.tgoyal.me)
+
 See what is using your Mac's storage, and find out what each thing actually is.
+
+**[Download for Mac](https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip)** · [void.tgoyal.me](https://void.tgoyal.me) · free and open source
 
 Most cleaners show you sizes and a delete button. Void answers the question that comes first: **what is this folder, and what happens if I remove it?**
 
@@ -23,15 +27,21 @@ Select anything to see:
 
 Each folder is labelled `safe`, `re-downloads`, `careful`, `keep` or `unknown`. If Void can't identify something, it says so. It does not guess that a stranger is safe to delete.
 
-## Download
+## Install
 
-Get the latest build from [Releases](https://github.com/tejalgoyal2/void/releases/latest) (Apple silicon Macs). Unzip it and move **Void** to Applications.
+Runs on Apple silicon and Intel Macs, macOS 11 or later. It has been tested on Apple silicon; the Intel build has been run through Rosetta, not yet on an Intel Mac.
 
-Void is not signed with an Apple developer account yet, so macOS blocks it the first time. Open it once, then go to System Settings > Privacy & Security and choose **Open Anyway**.
+1. [Download Void](https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip), unzip it and move it to Applications.
+2. Open it. macOS blocks it the first time, because the app isn't signed with a paid Apple developer account.
+3. Go to System Settings > Privacy & Security and choose **Open Anyway**.
 
-## Build it yourself
+### Full Disk Access
 
-Needs macOS and [Rust](https://rustup.rs). Tested on an Apple silicon Mac.
+macOS hides some folders from every app. To see more, open System Settings > Privacy & Security > Full Disk Access, turn on Void, and reopen it. After updating, you may need to turn it off and on again.
+
+### Build it yourself
+
+Needs [Rust](https://rustup.rs).
 
 ```bash
 ./scripts/bundle.sh
@@ -40,10 +50,6 @@ Needs macOS and [Rust](https://rustup.rs). Tested on an Apple silicon Mac.
 ```bash
 open dist/Void.app
 ```
-
-### Full Disk Access
-
-macOS hides some folders from every app. To see more, open System Settings > Privacy & Security > Full Disk Access, turn on Void, and reopen it. After rebuilding, you may need to turn it off and on again.
 
 ## How it works
 
@@ -82,7 +88,9 @@ Versions follow [semantic versioning](https://semver.org). Set the number in `Ca
 
 The first tags the version and publishes it on GitHub. The second updates the web page.
 
-Add an explanation by adding one line to `engine/src/know.rs`.
+## Contributing
+
+Found a folder Void doesn't know? Add one line to `engine/src/know.rs` and open a pull request. If you're not sure it is safe to delete, mark it `Think`.
 
 ```bash
 cargo test -p engine
@@ -94,4 +102,6 @@ cargo run --release -p engine --bin scan -- --unknown
 
 The first runs the tests. The second lists large folders that still have no explanation.
 
-[RESEARCH.md](RESEARCH.md) lists what people complain about in other storage tools, and what Void does about each.
+## Licence
+
+[MIT](LICENSE)

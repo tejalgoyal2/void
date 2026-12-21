@@ -3,3 +3,4 @@ target/
 src-tauri/gen/
 dist/
 .wrangler/
+RESEARCH.md

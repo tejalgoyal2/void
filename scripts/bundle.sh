@@ -1,16 +1,19 @@
 #!/bin/sh
-# Builds dist/Void.app, a normal double-clickable Mac app.
+# Builds dist/Void.app, one app that runs on both Apple silicon and Intel Macs.
 set -e
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 # Keep this machine's folder names out of the program that gets shared.
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
-cargo build --release -p void
+export MACOSX_DEPLOYMENT_TARGET=11.0
+targets="aarch64-apple-darwin x86_64-apple-darwin"
+rustup target add $targets >/dev/null 2>&1
+cargo build --release -p void --target aarch64-apple-darwin --target x86_64-apple-darwin
 app=dist/Void.app/Contents
 rm -rf dist/Void.app
 mkdir -p "$app/MacOS" "$app/Resources"
-cp target/release/void "$app/MacOS/"
+lipo -create -output "$app/MacOS/void" target/aarch64-apple-darwin/release/void target/x86_64-apple-darwin/release/void
 sips -s format icns src-tauri/icons/icon.png --out "$app/Resources/icon.icns" >/dev/null
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -25,6 +28,7 @@ cat > "$app/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict></plist>
 PLIST
 codesign --force --sign - dist/Void.app

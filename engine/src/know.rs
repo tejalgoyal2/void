@@ -122,6 +122,30 @@ const RULES: &[Rule] = &[
     rule!("~/Library/Mobile Documents", "iCloud Drive", "Local copies of your iCloud files.", Think, "Deleting here deletes from iCloud too.", "iCloud's recently deleted."),
     rule!("~/Library/Keychains", "Passwords", "Your saved passwords and certificates.", Keep, "You lose saved logins.", "iCloud Keychain, maybe."),
     rule!("~/Library/Developer", "Apple developer files", "Xcode builds, archives, simulators and device files. Archives of released apps live here.", Think, "Archives and simulator data can't be recreated.", "Only build output comes back by itself."),
+    // Common on other people's Macs.
+    rule!("~/Library/Application Support/MobileSync", "iPhone and iPad backups", "Full backups of your devices, made by Finder.", Think, "If it's the only backup of an old phone, it's gone for good.", "Only by backing up the device again."),
+    rule!("~/Pictures/Photos Library.photoslibrary", "Your Photos library", "Every photo and video in the Photos app.", Think, "Photos can be gone for good.", "iCloud Photos, if it was on, or a backup."),
+    rule!("~/Library/Application Support/Steam", "Steam games", "Games installed through Steam, and some of their saves.", Think, "Games and any local-only saves are gone.", "Reinstall. Saves from Steam Cloud, if the game uses it."),
+    rule!("~/Library/Application Support/Firefox", "Firefox data", "Profiles: bookmarks, history, extensions and saved logins.", Think, "You lose anything not synced to your account.", "Sign in again if sync was on."),
+    rule!("~/Library/Application Support/Slack", "Slack app data", "Local copy and settings for Slack.", Think, "You sign in again. Drafts may be lost.", "Sign in; messages return."),
+    rule!("~/Library/Application Support/discord", "Discord app data", "Cache and settings for Discord.", Think, "You sign in again.", "Sign in."),
+    rule!("~/Library/Application Support/Spotify", "Spotify app data", "Settings and offline data for Spotify.", Think, "You sign in again. Offline songs download again.", "Sign in."),
+    rule!("~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared", "WhatsApp chats and media", "Messages, photos and videos saved by WhatsApp on this Mac.", Think, "Chats and media on this Mac can be lost.", "From your phone, not always everything."),
+    rule!("~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram", "Telegram data", "Downloaded media and local chat data for Telegram.", Think, "Secret chats are lost. Media downloads again.", "Sign in; cloud chats return."),
+    rule!("~/Library/Group Containers/UBF8T346G9.Office", "Microsoft Office data", "Shared Office files, including Outlook mail saved on this Mac.", Think, "Local-only mail and settings can be lost.", "From your account, if it was synced."),
+    rule!("~/Library/Containers/com.utmapp.UTM", "UTM virtual machines", "Whole computers inside a file, each with its own data.", Think, "Everything inside those machines is gone.", "Only from a backup."),
+    rule!("~/Parallels", "Parallels virtual machines", "Whole computers inside a file, each with its own data.", Think, "Everything inside those machines is gone.", "Only from a backup."),
+    rule!("~/Virtual Machines.localized", "Virtual machines", "Whole computers inside a file, each with its own data.", Think, "Everything inside those machines is gone.", "Only from a backup."),
+    rule!("~/anaconda3", "Anaconda (Python)", "A separate Python with its own packages.", Think, "Python projects using it break.", "Reinstall Anaconda and the packages."),
+    rule!("~/.nvm", "Node versions", "Different Node.js versions managed by nvm.", Redownload, "Projects and global tools stop until reinstalled.", "nvm install <version>"),
+    rule!("~/.gradle", "Gradle data", "Downloads and settings for Java and Android builds. Settings can hold signing keys.", Think, "Saved settings and keys are lost.", "Downloads return. Keys only from backup."),
+    rule!("~/.gradle/caches", "Gradle downloads", "Libraries and build leftovers Gradle saved.", Redownload, "Next build is slow.", "Automatic."),
+    rule!("~/.gem", "Ruby packages", "Gems installed just for you.", Redownload, "Ruby tools stop until reinstalled.", "gem install <name>"),
+    rule!("~/Library/Android/sdk", "Android SDK", "Tools and system images for building Android apps.", Redownload, "Android builds stop working.", "Android Studio downloads it again."),
+    rule!("~/Library/Developer/CoreSimulator", "iOS simulators", "Simulated iPhones and iPads, with the apps and data inside them.", Think, "Test data inside the simulators is lost.", "Xcode downloads fresh simulators."),
+    rule!("/Library/Developer", "Apple developer tools", "Compilers, git and simulator files used by developers.", Redownload, "git and compilers stop working.", "xcode-select --install"),
+    rule!("/Library/Updates", "macOS update downloads", "Updates macOS fetched. It clears them itself.", Keep, "An update could break. Leave it to macOS.", "Software Update."),
+    rule!("/usr/local", "Add-on tools", "Tools installed by you or by apps. Homebrew lives here on Intel Macs.", Think, "Those tools stop working.", "Install them again."),
     rule!("~/Library/Developer/Xcode/DerivedData", "Xcode build leftovers", "Temporary build output.", Clear, "Next build is slower.", "Automatic."),
 ];
 
@@ -278,6 +302,18 @@ mod tests {
             assert_eq!(explain(path, HOME, &[]).safety, Safety::Think, "{path}");
         }
         assert_eq!(explain("/Users/me/go/pkg/mod", HOME, &[]).safety, Safety::Redownload);
+    }
+
+    #[test]
+    fn backups_and_libraries_are_never_safe() {
+        for path in [
+            "/Users/me/Library/Application Support/MobileSync/Backup",
+            "/Users/me/Pictures/Photos Library.photoslibrary/originals",
+            "/Users/me/.gradle",
+            "/Users/me/Library/Developer/CoreSimulator",
+        ] {
+            assert_eq!(explain(path, HOME, &[]).safety, Safety::Think, "{path}");
+        }
     }
 
     #[test]

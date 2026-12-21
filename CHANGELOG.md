@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Runs on Intel Macs as well as Apple silicon (macOS 11 or later)
+- Explains many more folders: iPhone backups, the Photos library, Steam, WhatsApp, virtual machines, Android and iOS developer files and more
+- Open source under the MIT licence
+
 ## 0.1.0
 
 First release. Read-only.

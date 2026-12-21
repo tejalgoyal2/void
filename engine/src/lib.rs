@@ -86,7 +86,7 @@ const TOOLS: &[(&str, &[&str])] = &[
     ("Ollama", &["~/.ollama"]),
     ("Miniconda (Python)", &["~/miniconda3"]),
     ("Rust", &["~/.rustup", "~/.cargo"]),
-    ("Homebrew", &["/opt/homebrew", "~/Library/Caches/Homebrew"]),
+    ("Homebrew", &["/opt/homebrew", "/usr/local/Homebrew", "/usr/local/Cellar", "/usr/local/Caskroom", "~/Library/Caches/Homebrew"]),
     ("npm", &["~/.npm"]),
     ("Claude", &["~/.claude", "~/Library/Application Support/Claude"]),
     ("Go", &["~/go", "~/Library/Caches/go-build"]),

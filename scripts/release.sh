@@ -9,7 +9,6 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 tag="v$version"
 notes=$(awk -v h="## $version" '$0 == h {on=1; next} /^## / {on=0} on' CHANGELOG.md)
 
-[ "$(uname -m)" = "arm64" ] || fail "build this on an Apple silicon Mac"
 [ -n "$notes" ] || fail "CHANGELOG.md has no '## $version' section"
 [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && fail "$tag already exists. Raise the version in Cargo.toml"
@@ -28,10 +27,10 @@ codesign --verify --strict "$app"
 
 # The name stays the same across versions, so the download link never changes.
 mkdir -p dist
-zip=dist/Void-apple-silicon.zip
+zip=dist/Void.zip
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
-(cd dist && shasum -a 256 Void-apple-silicon.zip > Void-apple-silicon.zip.sha256)
+(cd dist && shasum -a 256 Void.zip > Void.zip.sha256)
 
 git tag -a "$tag" -m "Void $version"
 git push origin HEAD "$tag"

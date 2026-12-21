@@ -3,61 +3,108 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Void: see what is using your Mac's storage</title>
-  <meta name="description" content="A free, read-only Mac app that shows where your storage went and explains what each folder is.">
+  <title>Void: know what's filling your Mac before you delete it</title>
+  <meta name="description" content="Free, open source Mac app. It shows where your storage went and explains every folder: what it is, and what happens if you delete it.">
+  <meta property="og:title" content="Void: know what's filling your Mac">
+  <meta property="og:description" content="Every folder explained before you delete it. Free and open source.">
+  <meta property="og:image" content="https://void.tgoyal.me/og.png">
+  <meta property="og:url" content="https://void.tgoyal.me/">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
 </head>
 <body>
+  <nav>
+    <a class="mark" href="/">VOID<span class="cursor">_</span></a>
+    <span>
+      <a href="https://github.com/tejalgoyal2/void">GitHub</a>
+      <a href="#get">Install</a>
+    </span>
+  </nav>
+
   <main>
     <header>
-      <h1>VOID<span class="cursor">_</span></h1>
-      <p class="lead">See what is using your Mac's storage, and what each thing actually is.</p>
-      <p><a class="button" href="https://github.com/tejalgoyal2/void/releases/latest/download/Void-apple-silicon.zip">download for Mac</a></p>
-      <p class="soft">v__VERSION__ · free · Apple silicon · <a href="https://github.com/tejalgoyal2/void">source</a></p>
+      <h1>What is <span class="line"><span id="name">UBF8T346G9.Office</span>?</span></h1>
+      <p class="lead">Your Mac is full of folders like that. Void tells you what each one is, and what happens if you delete it.</p>
+      <p class="actions">
+        <a class="button" href="https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip">Download for Mac</a>
+        <a class="button quiet" href="https://github.com/tejalgoyal2/void">Read the source</a>
+      </p>
+      <p class="soft">Free and open source. Version __VERSION__, for Apple silicon and Intel, macOS 11 or later.</p>
     </header>
 
-    <figure aria-label="Example of what Void tells you about a folder">
-      <figcaption class="soft">// example</figcaption>
-      <div class="card">
-        <h2>Docker's virtual disk</h2>
-        <p class="soft">~/Library/Containers/com.docker.docker</p>
-        <p><b>5.5 GB</b> <span class="tag">careful</span></p>
-        <dl>
-          <dt>what it is</dt><dd>One big file holding all your images, containers and databases.</dd>
-          <dt>if deleted</dt><dd>Every container and database inside is gone.</dd>
-          <dt>to get it back</dt><dd>Only rebuild. Data is lost.</dd>
-        </dl>
+    <section class="demo" aria-label="Try it: pick a folder to see what Void says">
+      <div class="listing">
+        <p class="soft">Try one.</p>
+        <ul id="folders">
+          <li><button type="button" aria-pressed="true" data-id="office"><span>UBF8T346G9.Office</span><b>2.1 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="backup"><span>MobileSync</span><b>38 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="derived"><span>DerivedData</span><b>11 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="docker"><span>com.docker.docker</span><b>5.5 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="ollama"><span>.ollama</span><b>14 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="temp"><span>var/folders</span><b>3.4 GB</b></button></li>
+          <li><button type="button" aria-pressed="false" data-id="stranger"><span>GHZXY</span><b>900 MB</b></button></li>
+        </ul>
+        <p class="soft">Sizes are made up. The answers are the app's own.</p>
       </div>
-    </figure>
-
-    <section>
-      <h3>// what you get</h3>
-      <ul>
-        <li><b>apps</b> Everything belonging to one app, added together.</li>
-        <li><b>folders</b> The whole disk, hidden folders included.</li>
-        <li><b>reclaimable</b> Big things that can be rebuilt or downloaded again.</li>
-      </ul>
+      <article class="answer" aria-live="polite">
+        <h2 id="title">Microsoft Office data</h2>
+        <p class="path" id="path">~/Library/Group Containers/UBF8T346G9.Office</p>
+        <p><span class="tag careful" id="tag">careful</span></p>
+        <dl>
+          <dt>What it is</dt><dd id="what">Shared Office files, including Outlook mail saved on this Mac.</dd>
+          <dt>If you delete it</dt><dd id="gone">Local-only mail and settings can be lost.</dd>
+          <dt>Getting it back</dt><dd id="back">From your account, if it was synced.</dd>
+        </dl>
+      </article>
     </section>
 
     <section>
-      <h3>// what it will not do</h3>
-      <ul>
-        <li>Delete anything. There is no delete button.</li>
-        <li>Send anything anywhere. It works offline.</li>
-        <li>Guess. If it can't identify a folder, it says <span class="tag">unknown</span>.</li>
-      </ul>
+      <h2>A size and a delete button isn't enough</h2>
+      <table>
+        <thead><tr><th scope="col"><span class="hidden">Question</span></th><th scope="col">Many cleaners</th><th scope="col">Void</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">What is this folder?</th><td data-h="Many cleaners">A path and a number</td><td data-h="Void">A plain sentence, and the app it belongs to</td></tr>
+          <tr><th scope="row">Can I delete it?</th><td data-h="Many cleaners">It's "junk". Press Clean.</td><td data-h="Void">What breaks, and how to get it back</td></tr>
+          <tr><th scope="row">A folder it doesn't know</th><td data-h="Many cleaners">Lumped in with the rest</td><td data-h="Void">Marked unknown. No guessing.</td></tr>
+          <tr><th scope="row">Space it can't read</th><td data-h="Many cleaners">Easy to miss</td><td data-h="Void">Shown on the bar as unreadable</td></tr>
+          <tr><th scope="row">What you have to trust</th><td data-h="Many cleaners">Often closed, sometimes paid</td><td data-h="Void">Code you can read. No account, no network.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section>
-      <h3>// first launch</h3>
+      <h2>Every folder gets one of five answers</h2>
+      <ul class="labels">
+        <li><span class="tag safe">safe</span> It comes back by itself.</li>
+        <li><span class="tag again">re-downloads</span> It comes back, but you download or install it again.</li>
+        <li><span class="tag careful">careful</span> It may hold your own files or settings.</li>
+        <li><span class="tag keep">keep</span> Leave it alone.</li>
+        <li><span class="tag unknown">unknown</span> Void can't tell, and says so.</li>
+      </ul>
+      <p>Void never deletes anything. There is no delete button. It also sees hidden folders, counts the space really used on disk, and adds up everything that belongs to one app.</p>
+    </section>
+
+    <section id="get">
+      <h2>Install it</h2>
       <ol>
-        <li>Unzip, then move Void to Applications.</li>
-        <li>Open it. macOS will block it, because it isn't signed with an Apple developer account yet.</li>
-        <li>Go to System Settings &gt; Privacy &amp; Security and choose <b>Open Anyway</b>.</li>
-        <li>Optional: give it Full Disk Access so it can see more.</li>
+        <li><a href="https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip">Download Void</a>, unzip it and move it to Applications.</li>
+        <li>Open it. macOS blocks it the first time, because the app isn't signed with a paid Apple developer account.</li>
+        <li>Go to System Settings, then Privacy &amp; Security, and choose <b>Open Anyway</b>.</li>
+        <li>To let it see more, turn on Full Disk Access for Void. This is optional.</li>
       </ol>
     </section>
+
+    <section>
+      <h2>It's open source</h2>
+      <p>Don't take this page's word for it. <a href="https://github.com/tejalgoyal2/void">Read the code</a>, or build it yourself:</p>
+      <pre><code>git clone https://github.com/tejalgoyal2/void
+cd void &amp;&amp; ./scripts/bundle.sh</code></pre>
+      <p>Found a folder it doesn't know? Each explanation is one line. <a href="https://github.com/tejalgoyal2/void/blob/main/engine/src/know.rs">Add yours.</a></p>
+    </section>
   </main>
+
+  <footer class="soft">MIT licence</footer>
 </body>
 </html>
