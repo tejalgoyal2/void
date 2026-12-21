@@ -35,9 +35,11 @@ async fn start_scan(app: State<'_, App>) -> Result<Summary, String> {
     *app.progress.lock().unwrap() = progress.clone();
     let library = app.library.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let root = scan::scan(&progress);
         let found = Library::new(&home(), root);
-        let summary = found.summary(progress.locked.load(Relaxed));
+        let mut summary = found.summary(progress.locked.load(Relaxed));
+        summary.seconds = started.elapsed().as_secs_f32();
         *library.write().unwrap() = Some(found);
         summary
     })

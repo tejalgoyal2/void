@@ -27,6 +27,8 @@ pub struct Summary {
     pub system: u64,
     pub files: u64,
     pub locked: u64,
+    /// How long the scan took.
+    pub seconds: f32,
     pub full_disk_access: bool,
 }
 
@@ -104,6 +106,7 @@ impl Library {
             system: scan::system_bytes(),
             files: self.root.files,
             locked,
+            seconds: 0.0,
             full_disk_access: scan::has_full_disk_access(&self.home),
         }
     }

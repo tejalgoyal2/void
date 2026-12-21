@@ -96,6 +96,7 @@ function header() {
   }
 
   const again = el("button", { className: "button", textContent: "rescan" });
+  const took = el("span", { textContent: `${s.files.toLocaleString()} files in ${s.seconds.toFixed(0)}s` });
   again.onclick = scan;
 
   const tabs = [["apps", "apps"], ["folders", "folders"], ["wins", "reclaimable"]].map(([id, label]) => {
@@ -112,7 +113,7 @@ function header() {
     {},
     el("h1", { textContent: `VOID :: ${size(s.free)} free of ${size(s.total)}` }),
     bar,
-    el("div", { className: "legend" }, stat("files and apps", s.measured), system, hidden, stat("free", s.free), again),
+    el("div", { className: "legend" }, stat("files and apps", s.measured), system, hidden, stat("free", s.free), took, again),
     notice,
     el("nav", {}, ...tabs),
   );
