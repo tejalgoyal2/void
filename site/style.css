@@ -1,0 +1,25 @@
+:root { --bg: #050805; --panel: #090f0a; --line: #163020; --dim: #5f8a6a; --text: #b4e8c0; --green: #39ff6a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 15px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--bg); color: var(--text); color-scheme: dark; overflow-wrap: anywhere; }
+main { max-width: 640px; margin: 0 auto; padding: 64px 22px 90px; }
+header { text-align: center; }
+h1 { font-size: 46px; letter-spacing: .3em; color: var(--green); font-weight: 600; }
+.cursor { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+.lead { font-size: 17px; margin: 14px 0 28px; }
+.soft, figcaption { color: var(--dim); font-size: 13px; }
+a { color: var(--green); }
+.button { display: inline-block; padding: 10px 18px; border: 1px solid var(--green); text-decoration: none; margin-bottom: 14px; }
+.button:hover, .button:focus-visible { background: var(--green); color: var(--bg); }
+figure { margin: 52px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-left: 2px solid var(--green); padding: 18px 20px; margin-top: 6px; }
+h2 { font-size: 16px; color: var(--green); }
+.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; border: 1px dashed var(--text); padding: 0 5px; margin-left: 4px; }
+dt { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-top: 14px; }
+section { margin-top: 38px; }
+h3 { font-size: 13px; color: var(--dim); font-weight: 400; margin-bottom: 8px; }
+ul { list-style: none; }
+ul li, ol li { padding: 4px 0; }
+ol { padding-left: 24px; }
+li b { color: var(--green); margin-right: 6px; }

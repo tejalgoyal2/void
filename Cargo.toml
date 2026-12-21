@@ -2,6 +2,9 @@
 members = ["engine", "src-tauri"]
 resolver = "2"
 
+[workspace.package]
+version = "0.1.0"
+
 [profile.release]
 lto = true
 strip = true

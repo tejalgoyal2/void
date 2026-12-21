@@ -55,4 +55,5 @@ aside .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 
 .center { margin: auto; text-align: center; padding: 30px; max-width: 460px; }
 .center h1 { font-size: 34px; letter-spacing: .3em; }
+.center p:last-child { margin-top: 26px; font-size: 11px; }
 .center .button { display: inline-block; margin-top: 18px; padding: 6px 10px; }

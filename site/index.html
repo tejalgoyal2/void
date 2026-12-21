@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Void: see what is using your Mac's storage</title>
+  <meta name="description" content="A free, read-only Mac app that shows where your storage went and explains what each folder is.">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>VOID<span class="cursor">_</span></h1>
+      <p class="lead">See what is using your Mac's storage, and what each thing actually is.</p>
+      <p><a class="button" href="https://github.com/tejalgoyal2/void/releases/latest/download/Void-apple-silicon.zip">download for Mac</a></p>
+      <p class="soft">v__VERSION__ · free · Apple silicon · <a href="https://github.com/tejalgoyal2/void">source</a></p>
+    </header>
+
+    <figure aria-label="Example of what Void tells you about a folder">
+      <figcaption class="soft">// example</figcaption>
+      <div class="card">
+        <h2>Docker's virtual disk</h2>
+        <p class="soft">~/Library/Containers/com.docker.docker</p>
+        <p><b>5.5 GB</b> <span class="tag">careful</span></p>
+        <dl>
+          <dt>what it is</dt><dd>One big file holding all your images, containers and databases.</dd>
+          <dt>if deleted</dt><dd>Every container and database inside is gone.</dd>
+          <dt>to get it back</dt><dd>Only rebuild. Data is lost.</dd>
+        </dl>
+      </div>
+    </figure>
+
+    <section>
+      <h3>// what you get</h3>
+      <ul>
+        <li><b>apps</b> Everything belonging to one app, added together.</li>
+        <li><b>folders</b> The whole disk, hidden folders included.</li>
+        <li><b>reclaimable</b> Big things that can be rebuilt or downloaded again.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h3>// what it will not do</h3>
+      <ul>
+        <li>Delete anything. There is no delete button.</li>
+        <li>Send anything anywhere. It works offline.</li>
+        <li>Guess. If it can't identify a folder, it says <span class="tag">unknown</span>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h3>// first launch</h3>
+      <ol>
+        <li>Unzip, then move Void to Applications.</li>
+        <li>Open it. macOS will block it, because it isn't signed with an Apple developer account yet.</li>
+        <li>Go to System Settings &gt; Privacy &amp; Security and choose <b>Open Anyway</b>.</li>
+        <li>Optional: give it Full Disk Access so it can see more.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -23,7 +23,13 @@ Select anything to see:
 
 Each folder is labelled `safe`, `re-downloads`, `careful`, `keep` or `unknown`. If Void can't identify something, it says so. It does not guess that a stranger is safe to delete.
 
-## Run it
+## Download
+
+Get the latest build from [Releases](https://github.com/tejalgoyal2/void/releases/latest) (Apple silicon Macs). Unzip it and move **Void** to Applications.
+
+Void is not signed with an Apple developer account yet, so macOS blocks it the first time. Open it once, then go to System Settings > Privacy & Security and choose **Open Anyway**.
+
+## Build it yourself
 
 Needs macOS and [Rust](https://rustup.rs). Tested on an Apple silicon Mac.
 
@@ -60,6 +66,21 @@ macOS hides some folders from every app. To see more, open System Settings > Pri
 | `engine/` | Scanning, app matching and explanations (Rust) |
 | `src-tauri/` | The window and its read-only commands |
 | `ui/` | The screens (plain HTML, CSS and JavaScript) |
+| `site/` | The web page at void.tgoyal.me |
+
+## Releasing
+
+Versions follow [semantic versioning](https://semver.org). Set the number in `Cargo.toml`, add a section to `CHANGELOG.md`, commit, then:
+
+```bash
+./scripts/release.sh
+```
+
+```bash
+./scripts/site.sh
+```
+
+The first tags the version and publishes it on GitHub. The second updates the web page.
 
 Add an explanation by adding one line to `engine/src/know.rs`.
 

@@ -3,6 +3,9 @@
 set -e
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+# Keep this machine's folder names out of the program that gets shared.
+export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
 cargo build --release -p void
 app=dist/Void.app/Contents
 rm -rf dist/Void.app
@@ -19,7 +22,8 @@ cat > "$app/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>void</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

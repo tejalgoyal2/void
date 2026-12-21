@@ -9,7 +9,7 @@ const TAGS = {
   unknown: "unknown",
 };
 
-const state = { summary: null, tab: "apps", path: "" };
+const state = { summary: null, tab: "apps", path: "", version: "" };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -54,6 +54,7 @@ function welcome() {
       el("h1", { className: "cursor", textContent: "VOID" }),
       el("p", { className: "soft", textContent: "See what is using your storage. Read-only: nothing gets deleted." }),
       go,
+      el("p", { className: "soft", textContent: state.version }),
     ),
   );
 }
@@ -240,4 +241,7 @@ async function card(side, path) {
     names.length > 15 ? `${names.length} programs. This is a busy folder.` : names.join(", ") || "Nothing detected.";
 }
 
-welcome();
+window.__TAURI__.app.getVersion().then((v) => {
+  state.version = `v${v}`;
+  welcome();
+});
