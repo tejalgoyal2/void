@@ -209,13 +209,13 @@ pub fn direct(path: &str, home: &str, apps: &[App]) -> Option<(Info, bool)> {
         return Some(made(format!("{} {thing}", app.name), format!("Belongs to {}, which is installed.", app.name), "app"));
     }
     if temporary {
-        return Some(made(format!("{name} {}", if bucket == "Logs" { "logs" } else { "cache" }), format!("Temporary files in {bucket}. We couldn't match them to an installed app."), "guess"));
+        return Some(made(format!("{name} {}", if bucket == "Logs" { "logs" } else { "cache" }), format!("Temporary files in {bucket}. No installed app matches them."), "guess"));
     }
     Some((Info {
         title: name.into(),
-        what: "We couldn't find an app for this. It could be a leftover, or belong to a command-line tool.".into(),
+        what: "No installed app matches this. It may be a leftover, or belong to a command-line tool.".into(),
         safety: Safety::Unknown,
-        if_delete: "Unknown. Check what's inside first.".into(),
+        if_delete: "Unknown. Check the contents first.".into(),
         get_back: "Only from a backup.".into(),
         source: "unknown",
     }, false))
@@ -241,8 +241,8 @@ pub fn explain(path: &str, home: &str, apps: &[App]) -> Info {
         }
     }
     Info {
-        title: "Not sure".into(),
-        what: "We don't recognise this one. Peek inside before touching it.".into(),
+        title: "Unrecognised".into(),
+        what: "Not recognised. Check the contents before touching it.".into(),
         safety: Safety::Unknown,
         if_delete: "Unknown.".into(),
         get_back: "Only from a backup.".into(),

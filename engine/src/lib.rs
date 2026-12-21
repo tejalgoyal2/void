@@ -1,4 +1,4 @@
-//! The brain of What's This?. It reads the disk and never writes to it.
+//! The engine behind Void. It reads the disk and never writes to it.
 
 pub mod apps;
 pub mod know;

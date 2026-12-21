@@ -1,4 +1,4 @@
-# What's This?
+# Void
 
 A small Mac app that shows where your storage went, and tells you in plain words what each thing is.
 
@@ -11,7 +11,7 @@ It only looks. There is no delete button.
 ```
 
 ```bash
-open dist/WhatsThis.app
+open dist/Void.app
 ```
 
 Give it Full Disk Access (System Settings > Privacy & Security) to see more. After a rebuild you may need to turn that off and on again.
@@ -20,7 +20,7 @@ Give it Full Disk Access (System Settings > Privacy & Security) to see more. Aft
 
 - **By app**: everything belonging to an app, added together
 - **All folders**: the whole disk, hidden folders included
-- **Easy wins**: big things that come back by themselves or re-download
+- **Reclaimable**: big things that come back by themselves or re-download
 
 ## Not done yet
 

@@ -2,11 +2,11 @@
 const { invoke } = window.__TAURI__.core;
 
 const TAGS = {
-  clear: "Safe to clear",
-  redownload: "Safe, but re-downloads",
-  think: "Think first",
-  keep: "Leave it",
-  unknown: "Not sure",
+  clear: "safe",
+  redownload: "re-downloads",
+  think: "careful",
+  keep: "keep",
+  unknown: "unknown",
 };
 
 const state = { summary: null, tab: "apps", path: "" };
@@ -45,31 +45,31 @@ function row(name, sub, bytes, max, onClick) {
 }
 
 function welcome() {
-  const go = el("button", { textContent: "Look at my Mac" });
+  const go = el("button", { className: "button", textContent: "scan" });
   go.onclick = scan;
   document.body.replaceChildren(
     el(
       "div",
       { className: "center" },
-      el("h1", { textContent: "What's eating your storage?" }),
-      el("p", { className: "soft", textContent: "I'll look around and explain what I find. I can't delete anything." }),
+      el("h1", { className: "cursor", textContent: "VOID" }),
+      el("p", { className: "soft", textContent: "See what is using your storage. Read-only: nothing gets deleted." }),
       go,
     ),
   );
 }
 
 async function scan() {
-  const count = el("p", { className: "soft", textContent: "Starting…" });
-  document.body.replaceChildren(el("div", { className: "center" }, el("h1", { textContent: "Looking around…" }), count));
+  const count = el("p", { className: "soft", textContent: "starting" });
+  document.body.replaceChildren(el("div", { className: "center" }, el("h1", { className: "cursor", textContent: "SCANNING" }), count));
   const timer = setInterval(async () => {
     const [files, bytes] = await invoke("progress");
-    count.textContent = `${files.toLocaleString()} files, ${size(bytes)} so far`;
+    count.textContent = `${files.toLocaleString()} files · ${size(bytes)}`;
   }, 300);
   try {
     state.summary = await invoke("start_scan");
     render();
   } catch (error) {
-    count.textContent = `Something broke: ${error}`;
+    count.textContent = `Scan failed: ${error}`;
   } finally {
     clearInterval(timer);
   }
@@ -84,21 +84,21 @@ function header() {
 
   const stat = (label, value) => el("span", {}, el("b", { textContent: size(value) }), ` ${label}`);
   const system = stat("macOS", s.system);
-  system.title = "The system itself, its recovery copy and swap. Not yours to clean.";
-  const hidden = stat("I couldn't see", unseen);
-  hidden.title = "Folders macOS wouldn't let me open, plus backup snapshots.";
+  system.title = "The system, its recovery copy and swap. Not something to clean.";
+  const hidden = stat("unreadable", unseen);
+  hidden.title = "Folders macOS would not open, plus backup snapshots.";
 
   let notice = null;
   if (!s.full_disk_access) {
-    const open = el("button", { textContent: "Open the setting" });
+    const open = el("button", { className: "button", textContent: "open settings" });
     open.onclick = () => invoke("open_access_settings");
-    notice = el("div", { className: "notice" }, "I can't see everything yet. Give me Full Disk Access and reopen me, and I'll see much more. ", open);
+    notice = el("div", { className: "notice" }, "Limited access. Turn on Full Disk Access for Void, then reopen it. ", open);
   }
 
-  const again = el("button", { className: "button", textContent: "Scan again" });
+  const again = el("button", { className: "button", textContent: "rescan" });
   again.onclick = scan;
 
-  const tabs = [["apps", "By app"], ["folders", "All folders"], ["wins", "Easy wins"]].map(([id, label]) => {
+  const tabs = [["apps", "apps"], ["folders", "folders"], ["wins", "reclaimable"]].map(([id, label]) => {
     const button = el("button", { textContent: label, className: state.tab === id ? "on" : "" });
     button.onclick = () => {
       state.tab = id;
@@ -110,9 +110,9 @@ function header() {
   return el(
     "header",
     {},
-    el("h1", { textContent: `${size(s.free)} free of ${size(s.total)}` }),
+    el("h1", { textContent: `VOID :: ${size(s.free)} free of ${size(s.total)}` }),
     bar,
-    el("div", { className: "legend" }, stat("your stuff and apps", s.measured), system, hidden, stat("free", s.free), again),
+    el("div", { className: "legend" }, stat("files and apps", s.measured), system, hidden, stat("free", s.free), again),
     notice,
     el("nav", {}, ...tabs),
   );
@@ -120,7 +120,7 @@ function header() {
 
 async function render() {
   const list = el("div", { className: "list" });
-  const side = el("aside", {}, el("p", { className: "soft", textContent: "Click anything to find out what it is." }));
+  const side = el("aside", {}, el("p", { className: "soft", textContent: "Select an item to see what it is." }));
   document.body.replaceChildren(header(), el("main", {}, list, side));
   const views = { apps: showApps, folders: showFolders, wins: showWins };
   await views[state.tab](list, side);
@@ -135,7 +135,7 @@ async function showApps(list, side) {
       row(g.name, places, g.size, max, () => {
         side.replaceChildren(
           el("h2", { textContent: g.name }),
-          el("p", { className: "soft", textContent: `${size(g.size)} in ${places}. Click one to see what it is.` }),
+          el("p", { className: "soft", textContent: `${size(g.size)} in ${places}` }),
           ...g.parts.map((p) => row(short(p.path), "", p.size, g.parts[0].size, () => card(side, p.path))),
         );
       }),
@@ -160,31 +160,31 @@ async function showFolders(list, side) {
   };
 
   const parts = folder.path.split("/").filter(Boolean);
-  const crumbs = ["This Mac", ...parts].map((name, i) => {
+  const crumbs = ["/", ...parts].map((name, i) => {
     const button = el("button", { textContent: name });
     button.onclick = () => go(parts.slice(0, i).map((p) => `/${p}`).join(""));
-    return el("span", {}, i ? "› " : "", button);
+    return el("span", {}, i > 1 ? "/ " : "", button);
   });
   list.append(el("div", { className: "crumbs" }, ...crumbs));
 
   const max = folder.items[0]?.size;
   for (const item of folder.items) {
     const sub = item.is_dir
-      ? [tag(item.safety), ` · ${item.locked ? "macOS won't let me look inside" : item.title}`]
-      : "File";
-    const name = item.is_dir ? `📁 ${item.name}` : item.name;
+      ? [tag(item.safety), ` · ${item.locked ? "no access" : item.title}`]
+      : "file";
+    const name = item.is_dir ? `${item.name}/` : item.name;
     // Folders open; files just get a card.
     list.append(row(name, sub, item.size, max, () => (item.is_dir ? go(item.path) : card(side, item.path))));
   }
   if (folder.hidden_count) {
-    list.append(el("p", { className: "soft crumbs", textContent: `Plus ${folder.hidden_count} smaller files, ${size(folder.hidden_size)} in total.` }));
+    list.append(el("p", { className: "soft crumbs", textContent: `+ ${folder.hidden_count} smaller files, ${size(folder.hidden_size)}` }));
   }
 }
 
 async function showWins(list, side) {
   const wins = await invoke("easy_wins");
   const total = wins.reduce((sum, w) => sum + w.size, 0);
-  list.append(el("p", { className: "crumbs", textContent: `About ${size(total)} that can come back if you remove it.` }));
+  list.append(el("p", { className: "crumbs", textContent: `${size(total)} can be rebuilt or downloaded again if removed.` }));
   for (const w of wins) {
     list.append(row(w.title, [tag(w.safety), ` · ${short(w.path)}`], w.size, wins[0].size, () => card(side, w.path)));
   }
@@ -197,38 +197,38 @@ async function card(side, path) {
   if (side.dataset.path !== path) return;
 
   const how = {
-    known: "I know this one.",
-    app: "Matched to an app by its name.",
-    inside: "Based on the folder around it.",
-    guess: "Best guess from where it lives.",
-    unknown: "I don't know this one.",
+    known: "Known folder.",
+    app: "Matched to an app by name.",
+    inside: "Taken from the parent folder.",
+    guess: "Guess based on its location.",
+    unknown: "Not identified.",
   }[d.info.source];
 
   const section = (title, text) => (text ? [el("h3", { textContent: title }), el("p", { textContent: text })] : []);
-  const inUse = el("p", { textContent: "Checking…" });
-  const show = el("button", { className: "button", textContent: "Show in Finder" });
+  const inUse = el("p", { textContent: "checking" });
+  const show = el("button", { className: "button", textContent: "show in Finder" });
   show.onclick = () => invoke("reveal", { path });
-  const copy = el("button", { className: "button", textContent: "Copy path" });
+  const copy = el("button", { className: "button", textContent: "copy path" });
   copy.onclick = () => navigator.clipboard.writeText(path);
 
   side.replaceChildren(
     el("h2", { textContent: d.info.title }),
     el("p", { className: "soft", textContent: short(path) }),
     el("p", {}, el("b", { textContent: `${size(d.size)} · ` }), tag(d.info.safety)),
-    ...section("What it is", d.info.what),
-    ...section("If you delete it", d.info.if_delete),
-    ...section("Getting it back", d.info.get_back),
-    ...section("Mostly made of", d.kinds.map(([ext, n]) => `${ext} (${size(n)})`).join(", ")),
-    ...section("Last changed", d.newest ? new Date(d.newest * 1000).toLocaleDateString() : ""),
-    el("h3", { textContent: "Open right now by" }),
+    ...section("what it is", d.info.what),
+    ...section("if deleted", d.info.if_delete),
+    ...section("to get it back", d.info.get_back),
+    ...section("contents", d.kinds.map(([ext, n]) => `${ext} (${size(n)})`).join(", ")),
+    ...section("last changed", d.newest ? new Date(d.newest * 1000).toLocaleDateString() : ""),
+    el("h3", { textContent: "in use by" }),
     inUse,
-    el("h3", { textContent: "How sure am I?" }),
+    el("h3", { textContent: "match" }),
     el("p", { textContent: how }),
     el("div", { className: "actions" }, show, copy),
   );
 
   const names = await invoke("in_use", { path });
-  inUse.textContent = names.length ? names.join(", ") : "Nothing I can see.";
+  inUse.textContent = names.length ? names.join(", ") : "Nothing detected.";
 }
 
 welcome();

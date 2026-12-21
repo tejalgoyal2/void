@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn counts_disk_usage_not_claimed_size() {
-        let dir = std::env::temp_dir().join(format!("whatsthis-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("void-test-{}", std::process::id()));
         fs::create_dir_all(dir.join("sub")).unwrap();
         // Claims 1 GB, uses nothing.
         fs::File::create(dir.join("sparse")).unwrap().set_len(1 << 30).unwrap();
