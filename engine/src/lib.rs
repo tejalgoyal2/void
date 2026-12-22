@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod files;
 pub mod know;
+pub mod overview;
 pub mod scan;
 
 use apps::App;
@@ -74,6 +75,8 @@ pub struct Folder {
 pub struct Part {
     pub path: String,
     pub size: u64,
+    pub title: String,
+    pub safety: Safety,
 }
 
 #[derive(Serialize)]
@@ -225,7 +228,7 @@ impl Library {
         let mut taken = std::collections::HashSet::new();
         let mut add = |name: &str, path: String, size: u64, groups: &mut HashMap<String, Vec<Part>>| {
             if size > 0 && taken.insert(path.clone()) {
-                groups.entry(name.to_string()).or_default().push(Part { path, size });
+                groups.entry(name.to_string()).or_default().push(Part { path, size, title: String::new(), safety: Safety::Unknown });
             }
         };
 
@@ -264,6 +267,10 @@ impl Library {
             .into_iter()
             .map(|(name, mut parts)| {
                 parts.sort_by(|a, b| b.size.cmp(&a.size));
+                for p in &mut parts {
+                    let info = know::explain(&p.path, &self.home, &self.apps);
+                    (p.title, p.safety) = (info.title, info.safety);
+                }
                 Group { name, size: parts.iter().map(|p| p.size).sum(), parts }
             })
             .collect();

@@ -12,18 +12,17 @@ Void is read-only. It has no delete button.
 
 ## What it does
 
-| Tab | What you get |
-|---|---|
-| **apps** | Everything belonging to one app, added together |
-| **folders** | The whole disk, hidden folders included, with plain names |
-| **files** | Your biggest files: videos, photos, audio, zips, installers, documents |
-| **reclaimable** | Large things that can be rebuilt or downloaded again |
+It answers one question: **my Mac is full, so what is all this, and what can I remove?**
 
-Click anything for one line on what it is. **More** shows what happens if you delete it and which programs have it open.
+- **Overview:** how much you can clear safely, then where your space went, in plain groups.
+- **Apps:** each app with everything it keeps.
+- **Biggest files:** videos, photos, audio, zips, installers, documents.
+- **Free up space:** what comes back by itself, and what you'd have to download again.
+- **All folders:** the whole disk, hidden folders included, with plain names.
 
-- Plug in a drive and it appears at the top. Scan it the same way.
-- Changed something? Rescan just that folder.
-- Void never guesses that a stranger is safe to delete. If it can't identify something, it says so.
+It works like Finder: click to see what something is, double-click to go inside. Each thing gets one answer: `safe to clear`, `re-downloads`, `check first`, `leave it` or `not sure`. Void never deletes anything, and never guesses that a stranger is safe.
+
+External drives appear in the sidebar. Changed something? **Rescan** updates just the folder you're in.
 
 | Do this | With |
 |---|---|

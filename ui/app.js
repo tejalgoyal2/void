@@ -1,9 +1,25 @@
 // Names on disk can be anything, so text only ever goes in as text, never as HTML.
 const { invoke } = window.__TAURI__.core;
 
-const TAGS = { clear: "safe", redownload: "re-downloads", think: "careful", keep: "keep", unknown: "unknown" };
+// The one question that matters about anything: can I remove it?
+const VERDICT = {
+  clear: ["safe to clear", "It comes back by itself."],
+  redownload: ["re-downloads", "You'd have to download or install it again."],
+  think: ["check first", "It may hold your own files or settings."],
+  keep: ["leave it", "Your Mac or your apps need it."],
+  unknown: ["not sure", "Void doesn't recognise it. Look inside before touching it."],
+};
+
+const SLICES = {
+  apps: ["Apps and tools", "Each app with everything it keeps", "Your apps and developer tools, each added up with its data and caches."],
+  data: ["Caches and other data", "Leftovers, caches and oddly named folders", "Space used by software that doesn't belong to one installed app. This is where the mystery folders are."],
+  yours: ["Your files", "Desktop, documents, downloads, photos, music", "Things you made or saved. Only you know what can go."],
+  macos: ["macOS", "The system itself", "macOS, its recovery copy and swap. There is nothing for you to clean here."],
+  hidden: ["Hidden from Void", "Places macOS won't let Void look", "Folders Void isn't allowed to open, plus backup snapshots. Allowing Full Disk Access shows more of it."],
+};
+
 const KINDS = ["all", "videos", "photos", "audio", "zips", "installers", "documents", "other"];
-const START = { drive: "", tab: "apps", path: "", kind: "all" };
+const START = { drive: "", page: "overview", path: "", kind: "all", app: "" };
 
 const state = {
   view: "welcome", // welcome, scanning or main
@@ -38,9 +54,8 @@ function size(bytes) {
 const short = (path) => path.replace(/^\/Users\/[^/]+/, "~");
 const day = (seconds) => (seconds ? new Date(seconds * 1000).toLocaleDateString() : "");
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/"));
-const driveName = (path) => state.drives.find((d) => d.path === path)?.name ?? "this Mac";
-const tag = (safety) => el("span", { className: `tag ${safety}`, textContent: TAGS[safety] });
-const external = () => state.screen.drive !== "";
+const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
+const driveName = (path) => state.drives.find((d) => d.path === path)?.name ?? "This Mac";
 
 /* Moving between screens */
 
@@ -62,26 +77,23 @@ function travel(from, to) {
 const back = () => travel(state.past, state.future);
 const forward = () => travel(state.future, state.past);
 
+const openFolder = (path) => go({ page: "folders", path });
+
 function up() {
-  const { tab, path, drive } = state.screen;
-  if (tab === "folders" && path !== drive) go({ path: parentOf(path) });
+  const { page, path, drive } = state.screen;
+  if (page === "folders" && path !== drive) openFolder(parentOf(path));
 }
 
-function openDrive(drive) {
-  if (drive === state.screen.drive && state.view === "main") return;
-  const screen = { drive, tab: drive ? "folders" : "apps", path: drive, kind: "all" };
-  if (state.summaries[drive]) go(screen);
-  else scan(screen);
+/** A place in the sidebar. Scans the disk first if it hasn't been. */
+function visit(drive, page) {
+  const screen = { ...START, drive, page, path: drive };
+  if (!state.summaries[drive]) return scan(screen);
+  const now = state.screen;
+  if (now.drive === drive && now.page === page && now.path === drive) return;
+  go(screen);
 }
 
-/* Screens */
-
-function driveButtons() {
-  if (!state.drives.length) return null;
-  const all = [{ path: "", name: "this Mac" }, ...state.drives];
-  const on = (d) => state.view === "main" && d.path === state.screen.drive;
-  return el("div", { className: "drives" }, ...all.map((d) => button(d.name, () => openDrive(d.path), on(d) ? "on" : "")));
-}
+/* Start and scanning */
 
 function welcome() {
   state.view = "welcome";
@@ -90,9 +102,10 @@ function welcome() {
       "div",
       { className: "center" },
       el("h1", { className: "cursor", textContent: "VOID" }),
-      el("p", { className: "soft", textContent: "See what is using your storage. Read-only: nothing gets deleted." }),
-      button("scan this Mac", () => scan(START)),
-      ...state.drives.map((d) => button(`scan ${d.name}`, () => openDrive(d.path))),
+      el("p", { textContent: "See what's filling your Mac, what each thing is, and what's safe to remove." }),
+      button("Scan this Mac", () => scan(START), "button main-button"),
+      ...state.drives.map((d) => button(`Scan ${d.name}`, () => scan({ ...START, drive: d.path, path: d.path, page: "folders" }))),
+      el("p", { className: "soft", textContent: "It only looks. Nothing gets deleted." }),
       el("p", { className: "soft version", textContent: state.version }),
     ),
   );
@@ -110,7 +123,7 @@ async function scan(screen) {
   }, 300);
   try {
     state.summaries[screen.drive] = await invoke("start_scan", { drive: screen.drive });
-    if (before === "main" && state.screen.drive !== screen.drive) {
+    if (before === "main" && JSON.stringify(state.screen) !== JSON.stringify(screen)) {
       state.past.push(state.screen);
       state.future = [];
     }
@@ -120,93 +133,100 @@ async function scan(screen) {
   } catch (error) {
     title.textContent = "SCAN FAILED";
     count.textContent = String(error);
-    count.after(button("back", () => (before === "main" ? render() : welcome())));
+    count.after(button("Back", () => (before === "main" ? ((state.view = "main"), render()) : welcome())));
   } finally {
     clearInterval(timer);
   }
 }
 
-function header() {
-  const { drive, tab } = state.screen;
-  const s = state.summaries[drive];
-  const unseen = Math.max(0, s.total - s.free - s.measured - s.system);
-  const bar = el("div", { className: "bar" }, el("i"), el("i"), el("i"));
-  [s.measured, s.system, unseen].forEach((bytes, i) => (bar.children[i].style.width = `${(100 * bytes) / s.total}%`));
+/* The frame: places on the left, where you are on top */
 
-  const stat = (label, value, hint = "") => el("span", { title: hint }, el("b", { textContent: size(value) }), ` ${label}`);
+function sidebar() {
+  const { drive, page } = state.screen;
+  const current = { app: "apps", yours: "overview", others: "overview" }[page] ?? page;
+  const place = (d, id, label) => button(label, () => visit(d, id), d === drive && id === current ? "place on" : "place");
+  return el(
+    "nav",
+    {},
+    el("p", { className: "brand", textContent: "VOID" }),
+    el("p", { className: "group", textContent: "This Mac" }),
+    place("", "overview", "Overview"),
+    place("", "apps", "Apps"),
+    place("", "files", "Biggest files"),
+    place("", "free", "Free up space"),
+    place("", "folders", "All folders"),
+    ...state.drives.flatMap((d) => [
+      el("p", { className: "group", textContent: d.name }),
+      place(d.path, "folders", "All folders"),
+      place(d.path, "files", "Biggest files"),
+    ]),
+  );
+}
 
-  let notice = null;
-  if (!s.full_disk_access) {
-    notice = el(
-      "div",
-      { className: "notice" },
-      "Limited access. Turn on Full Disk Access for Void, then reopen it. ",
-      button("open settings", () => invoke("open_access_settings")),
-    );
+function title() {
+  const { drive, page, path, app } = state.screen;
+  if (page !== "folders") {
+    const names = { overview: "Overview", apps: "Apps", app, files: "Biggest files", free: "Free up space", yours: SLICES.yours[0], others: SLICES.data[0] };
+    return el("h1", { textContent: names[page] });
   }
+  const parts = path.slice(drive.length).split("/").filter(Boolean);
+  const root = drive ? driveName(drive) : "This Mac";
+  const crumbs = [root, ...parts].map((name, i) => {
+    const to = drive + parts.slice(0, i).map((p) => `/${p}`).join("");
+    return el("span", {}, i ? "› " : "", button(name, () => to !== path && openFolder(to), "crumb"));
+  });
+  return el("h1", { className: "crumbs" }, ...crumbs);
+}
 
-  const tabs = drive ? ["folders", "files"] : ["apps", "folders", "files", "reclaimable"];
+function toolbar() {
   const arrow = (label, hint, action, stack) => {
     const b = button(label, action, "arrow");
     b.title = hint;
     b.disabled = !stack.length;
     return b;
   };
-
   return el(
     "header",
     {},
-    el("div", { className: "top" }, el("h1", { textContent: `VOID :: ${size(s.free)} free of ${size(s.total)}` }), driveButtons()),
-    bar,
-    el(
-      "div",
-      { className: "legend" },
-      stat("files and apps", s.measured),
-      drive ? null : stat("macOS", s.system, "The system, its recovery copy and swap. Not something to clean."),
-      stat("unreadable", unseen, "Folders macOS would not open, plus backup snapshots."),
-      stat("free", s.free),
-      el("span", { textContent: `${s.files.toLocaleString()} files in ${s.seconds.toFixed(0)}s` }),
-      button("rescan all", () => scan(state.screen)),
-      state.note ? el("span", { className: "note", textContent: state.note }) : null,
-    ),
-    notice,
-    el(
-      "nav",
-      {},
-      arrow("<", "Back (⌘[ or mouse back)", back, state.past),
-      arrow(">", "Forward (⌘] or mouse forward)", forward, state.future),
-      ...tabs.map((t) => button(t, () => t !== tab && go({ tab: t, path: drive }), t === tab ? "on" : "")),
-    ),
+    arrow("‹", "Back (⌘[ or mouse back)", back, state.past),
+    arrow("›", "Forward (⌘] or mouse forward)", forward, state.future),
+    title(),
+    el("span", { className: "note", textContent: state.note }),
+    button("Rescan", rescanHere),
   );
 }
 
 function render() {
   if (state.view !== "main") return;
   const list = el("div", { className: "list" });
-  const side = el("aside", {}, el("p", { className: "soft", textContent: "Select an item to see what it is." }));
-  const keys = "↑↓ select    enter open    ← back    ⌘↑ up a folder    ⌘R rescan";
-  document.body.replaceChildren(header(), el("main", {}, list, side), el("footer", { textContent: keys }));
-  // A view that finishes late writes into a list that's no longer on screen.
-  ({ apps: showApps, folders: showFolders, files: showFiles, reclaimable: showWins })[state.screen.tab](list, side);
+  const side = el("aside", {}, el("p", { className: "soft", textContent: "Click anything to see what it is. Double-click to look inside." }));
+  document.body.replaceChildren(sidebar(), el("div", { className: "page" }, toolbar(), el("main", {}, list, side)));
+  const pages = { overview: showOverview, apps: showApps, app: showApp, files: showFiles, free: showFree, yours: showYours, others: showOthers, folders: showFolders };
+  // A page that finishes late writes into a list that's no longer on screen.
+  pages[state.screen.page](list, side);
 }
 
-/* Lists */
+/* Rows: one click says what it is, two go inside */
 
 function highlight(row) {
-  for (const other of row.parentElement.querySelectorAll(".row.on")) other.classList.remove("on");
+  for (const other of document.querySelectorAll(".list .row.on")) other.classList.remove("on");
   row.classList.add("on");
 }
 
-/** `select` shows the card; `open`, if there is one, goes inside. */
-function row({ name, sub = "", bytes, max, select, open }) {
+function row({ name, sub = "", safety, bytes, max, select, open, activate, swatch }) {
   const meter = el("div", { className: "meter" });
   meter.style.width = `${max ? (100 * bytes) / max : 0}%`;
+  // "Check first" is the normal case, so only the answers that stand out get a badge.
+  const badge = safety && safety !== "think" ? el("span", { className: `badge ${safety}`, textContent: VERDICT[safety][0] }) : el("span");
+  const chevron = el("span", { className: "chevron", textContent: open ? "›" : "" });
   const node = el(
     "button",
     { className: "row" },
-    el("div", { className: "name", textContent: name }),
+    el("i", { className: swatch ? `swatch ${swatch}` : "" }),
+    el("div", { className: "text" }, el("div", { className: "name", textContent: name }), el("div", { className: "sub", textContent: sub })),
+    badge,
     el("div", { className: "size", textContent: size(bytes) }),
-    el("div", { className: "sub" }, ...[].concat(sub)),
+    chevron,
     meter,
   );
   node.select = () => {
@@ -214,39 +234,167 @@ function row({ name, sub = "", bytes, max, select, open }) {
     select();
   };
   node.open = open;
-  node.onclick = () => (open ? open() : node.select());
+  node.onclick = (event) => (open && event.target === chevron ? open() : node.select());
+  node.ondblclick = () => (open ?? activate)?.();
   return node;
 }
 
-/** The plain name first, the name on disk second. */
-function label(item) {
-  const raw = `${item.name}/`;
+const empty = (text) => el("p", { className: "soft lead", textContent: text });
+
+/** A folder: its plain name first, and what it's called on disk under it. */
+function folderRow(item, max, side) {
+  const raw = item.name;
   const t = item.title;
-  if (!t || t === item.name) return [raw, ""];
-  if (t === "Unrecognised") return [raw, "not recognised"];
-  if (t.startsWith("Part of: ")) return [raw, t.replace("Part of: ", "part of ")];
-  return [t, raw];
+  const plain = t && t !== raw && t !== "Unrecognised" && !t.startsWith("Part of: ");
+  const external = item.path.startsWith("/Volumes/");
+  let second = plain ? raw : "";
+  if (t?.startsWith("Part of: ")) second = t.replace("Part of: ", "part of ");
+  if (item.locked) second = "no access";
+  return row({
+    name: plain ? t : raw,
+    sub: second || "folder",
+    safety: external ? undefined : item.safety,
+    bytes: item.size,
+    max,
+    select: () => card(side, item.path, true),
+    open: () => openFolder(item.path),
+  });
+}
+
+/* Pages */
+
+async function showOverview(list, side) {
+  const summary = state.summaries[""];
+  const data = await invoke("overview");
+  if (!list.isConnected) return;
+
+  const bar = el("div", { className: "bar" });
+  for (const s of data.slices) {
+    const part = el("i", { className: s.id, title: `${SLICES[s.id][0]}: ${size(s.size)}` });
+    part.style.width = `${(100 * s.size) / summary.total}%`;
+    bar.append(part);
+  }
+
+  const free = el(
+    "div",
+    { className: "callout" },
+    el("div", {}, el("b", { textContent: `${size(data.can_free)} can be cleared safely` }), el("p", { textContent: "Caches and build leftovers that come back by themselves." })),
+    button("Show me", () => go({ page: "free" }), "button main-button"),
+  );
+
+  const opens = { apps: "apps", data: "others", yours: "yours" };
+  const max = Math.max(...data.slices.map((s) => s.size));
+  const rows = data.slices.map((s) => {
+    const [name, sub, about] = SLICES[s.id];
+    return row({
+      name,
+      sub,
+      swatch: s.id,
+      bytes: s.size,
+      max,
+      open: opens[s.id] ? () => go({ page: opens[s.id] }) : undefined,
+      select: () => {
+        side.dataset.path = "";
+        side.replaceChildren(
+          el("h2", { textContent: name }),
+          el("p", { className: "big", textContent: size(s.size) }),
+          el("p", { className: "what", textContent: about }),
+          el(
+            "div",
+            { className: "actions" },
+            opens[s.id] ? button("Open", () => go({ page: opens[s.id] })) : null,
+            s.id === "hidden" && !summary.full_disk_access ? button("Allow access", () => invoke("open_access_settings")) : null,
+          ),
+          s.id === "hidden" && !summary.full_disk_access ? el("p", { className: "soft", textContent: "Turn on Void in the list that opens, then quit and reopen it." }) : "",
+        );
+      },
+    });
+  });
+
+  list.append(
+    el("h2", { className: "headline", textContent: `${size(summary.free)} free of ${size(summary.total)}` }),
+    bar,
+    data.can_free ? free : "",
+    el("h3", { textContent: "Where your space went" }),
+    ...rows,
+  );
 }
 
 async function showApps(list, side) {
-  const groups = await invoke("groups");
-  const max = groups[0]?.size;
-  for (const g of groups.filter((g) => g.size >= 1e7)) {
-    const places = g.parts.length === 1 ? "1 place" : `${g.parts.length} places`;
+  const groups = (await invoke("groups")).filter((g) => g.size >= 1e7);
+  if (!list.isConnected) return;
+  for (const g of groups) {
+    const places = g.parts.length === 1 ? "1 folder" : `${g.parts.length} folders`;
+    const open = () => go({ page: "app", app: g.name });
     const select = () => {
-      const parts = () => {
-        side.dataset.path = "";
-        side.replaceChildren(
-          el("h2", { textContent: g.name }),
-          el("p", { className: "soft", textContent: `${size(g.size)} in ${places}` }),
-          el("div", { className: "actions" }, button("rescan", () => rescan(g.parts.map((p) => p.path)))),
-          ...g.parts.map((p) => row({ name: short(p.path), bytes: p.size, max: g.parts[0].size, select: () => card(side, p.path, true, parts) })),
-        );
-      };
-      parts();
+      side.dataset.path = "";
+      side.replaceChildren(
+        el("h2", { textContent: g.name }),
+        el("p", { className: "big", textContent: size(g.size) }),
+        el("p", { className: "what", textContent: `The app and what it keeps, in ${places}.` }),
+        el("div", { className: "actions" }, button("Open", open), button("Rescan", () => rescan(g.parts.map((p) => p.path)))),
+      );
     };
-    list.append(row({ name: g.name, sub: places, bytes: g.size, max, select }));
+    list.append(row({ name: g.name, sub: places, bytes: g.size, max: groups[0].size, select, open }));
   }
+}
+
+async function showApp(list, side) {
+  const group = (await invoke("groups")).find((g) => g.name === state.screen.app);
+  if (!list.isConnected) return;
+  if (!group) return list.append(empty("Nothing left of this app."));
+  for (const p of group.parts) {
+    list.append(
+      row({
+        name: p.title,
+        sub: short(p.path),
+        safety: p.safety,
+        bytes: p.size,
+        max: group.parts[0].size,
+        select: () => card(side, p.path, true),
+        open: () => openFolder(p.path),
+      }),
+    );
+  }
+}
+
+async function showYours(list, side) {
+  const items = await invoke("yours");
+  if (!list.isConnected) return;
+  for (const item of items) list.append(folderRow({ ...item, safety: undefined }, items[0].size, side));
+}
+
+async function showOthers(list, side) {
+  const items = await invoke("others");
+  if (!list.isConnected) return;
+  list.append(empty("The biggest folders that aren't an app, your own files or macOS."));
+  for (const item of items) {
+    const one = folderRow(item, items[0].size, side);
+    one.querySelector(".sub").textContent = short(item.path);
+    list.append(one);
+  }
+}
+
+async function showFree(list, side) {
+  const wins = await invoke("easy_wins");
+  if (!list.isConnected) return;
+  const section = (safety, heading, about) => {
+    const these = wins.filter((w) => w.safety === safety);
+    if (!these.length) return [];
+    const total = these.reduce((sum, w) => sum + w.size, 0);
+    return [
+      el("h2", { className: "section", textContent: `${heading}: ${size(total)}` }),
+      empty(about),
+      ...these.map((w) =>
+        row({ name: w.title, sub: short(w.path), bytes: w.size, max: wins[0].size, select: () => card(side, w.path, true), open: () => openFolder(w.path) }),
+      ),
+    ];
+  };
+  list.append(
+    empty("Void doesn't delete anything. To remove something, click it and use Show in Finder."),
+    ...section("clear", "Safe to clear", "Comes back by itself. Nothing to reinstall."),
+    ...section("redownload", "Can go, if you don't mind downloading it again", "Whatever uses it stops working until you do."),
+  );
 }
 
 async function showFolders(list, side) {
@@ -258,106 +406,97 @@ async function showFolders(list, side) {
     state.screen = { ...state.screen, path: drive };
     return path === drive ? undefined : render();
   }
-
-  const parts = folder.path.slice(drive.length).split("/").filter(Boolean);
-  const crumbs = [drive ? driveName(drive) : "/", ...parts].map((name, i) => {
-    const to = drive + parts.slice(0, i).map((p) => `/${p}`).join("");
-    return el("span", {}, i > 1 ? "/ " : "", button(name, () => to !== path && go({ path: to }), "crumb"));
-  });
-  const again = button(path === drive ? "rescan all" : "rescan this folder", rescanHere);
-  list.append(el("div", { className: "crumbs" }, ...crumbs, el("span", { className: "right" }, again)));
-
   const max = folder.items[0]?.size;
-  for (const item of folder.items) {
-    const select = () => card(side, item.path, item.is_dir);
-    if (!item.is_dir) {
-      list.append(row({ name: item.name, sub: "file", bytes: item.size, max, select }));
-      continue;
-    }
-    const [name, second] = label(item);
-    const words = item.locked ? "no access" : second;
-    const sub = drive ? words || "folder" : [tag(item.safety), words ? `  ${words}` : ""];
-    list.append(row({ name, sub, bytes: item.size, max, select, open: () => go({ path: item.path }) }));
+  const add = (item) => {
+    if (item.is_dir) return list.append(folderRow(item, max, side));
+    const select = () => card(side, item.path, false);
+    list.append(row({ name: item.name, sub: "file", bytes: item.size, max, select, activate: () => invoke("reveal", { path: item.path }) }));
+  };
+  // Specks under 1 MB are folded away, not dropped.
+  const big = folder.items.filter((i) => i.size >= 1e6);
+  const tiny = folder.items.filter((i) => i.size < 1e6);
+  (big.length ? big : tiny).forEach(add);
+  if (big.length && tiny.length) {
+    const more = button(`Show ${tiny.length} tiny items`, () => {
+      more.remove();
+      tiny.forEach(add);
+    }, "button tiny");
+    list.append(more);
   }
-  if (folder.hidden_count) {
-    list.append(el("p", { className: "soft crumbs", textContent: `+ ${folder.hidden_count} smaller files, ${size(folder.hidden_size)}` }));
-  }
+  if (!folder.items.length) list.append(empty("Nothing in here."));
+  if (folder.hidden_count) list.append(empty(`and ${folder.hidden_count} smaller files, ${size(folder.hidden_size)}`));
   // Say what the folder you're in is, without needing a click.
   if (path !== drive) card(side, path, true);
 }
 
 async function showFiles(list, side) {
   const { drive, kind } = state.screen;
-  list.append(el("p", { className: "soft crumbs cursor", textContent: "sorting" }));
+  list.append(el("p", { className: "soft lead cursor", textContent: "sorting" }));
   const found = await invoke("files", { drive, kind, old: state.old, everything: state.everything });
   if (!list.isConnected) return;
 
   const chips = KINDS.filter((k) => k === "all" || k === kind || found.totals[k]).map((k) =>
     button(`${k} ${size(found.totals[k] ?? 0)}`, () => k !== kind && go({ kind: k }), k === kind ? "on" : ""),
   );
-  const toggle = (name, key) =>
-    button(`${state[key] ? "[x]" : "[ ]"} ${name}`, () => {
-      state[key] = !state[key];
+  const check = (label, key) => {
+    const box = el("input", { type: "checkbox", checked: state[key] });
+    box.onchange = () => {
+      state[key] = box.checked;
       render();
-    }, "toggle");
+    };
+    return el("label", {}, box, ` ${label}`);
+  };
 
   const shown = found.count > found.items.length ? `, biggest ${found.items.length} shown` : "";
   list.replaceChildren(
     el("div", { className: "chips" }, ...chips),
-    el("div", { className: "crumbs" }, toggle("not changed in a year", "old"), toggle("include app and system files", "everything")),
-    el("p", { className: "soft crumbs", textContent: `${found.count.toLocaleString()} files over 1 MB, ${size(found.size)}${shown}` }),
+    el("div", { className: "checks" }, check("Not changed in a year", "old"), check("Include app and system files", "everything")),
+    empty(`${found.count.toLocaleString()} files over 1 MB, ${size(found.size)}${shown}. Double-click to show one in Finder.`),
   );
   for (const f of found.items) {
     const where = short(parentOf(f.path).slice(drive.length)) || "top of the drive";
     list.append(
       row({
         name: f.name,
-        sub: `${day(f.changed)}  ${where}`,
+        sub: `${where}  ·  ${day(f.changed)}`,
         bytes: f.size,
         max: found.items[0].size,
         select: () => card(side, f.path, f.bundle),
+        activate: () => invoke("reveal", { path: f.path }),
       }),
     );
   }
 }
 
-async function showWins(list, side) {
-  const wins = await invoke("easy_wins");
-  const total = wins.reduce((sum, w) => sum + w.size, 0);
-  list.append(el("p", { className: "crumbs", textContent: `${size(total)} can be rebuilt or downloaded again if removed.` }));
-  for (const w of wins) {
-    list.append(row({ name: w.title, sub: [tag(w.safety), `  ${short(w.path)}`], bytes: w.size, max: wins[0].size, select: () => card(side, w.path, true) }));
-  }
-}
+/* The side panel: what it is, and can I remove it? */
 
-/* The side panel: what is this, in one look. The rest is folded away. */
-
-async function card(side, path, isDir, goBack) {
-  const { drive, tab } = state.screen;
+async function card(side, path, isDir) {
+  const { drive, page } = state.screen;
   // If you click something else while this loads, the older answer is dropped.
   side.dataset.path = path;
   side.replaceChildren(el("p", { className: "soft cursor", textContent: "reading" }));
   const d = await invoke("details", { drive, path });
   if (side.dataset.path !== path) return;
 
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const known = !["unknown", "external"].includes(d.info.source);
-  const title = !isDir || ["Unrecognised"].includes(d.info.title) ? name : d.info.title;
+  const external = d.info.source === "external";
+  const heading = !isDir || d.info.title === "Unrecognised" ? nameOf(path) : d.info.title;
   const kinds = d.sampled ? "" : d.kinds.slice(0, 3).map(([ext, n]) => `${ext} ${size(n)}`).join(", ");
   // For a mystery folder, what's inside is the best clue, so it isn't folded away.
   const mystery = isDir && ["unknown", "guess", "external"].includes(d.info.source);
+  const [word, sentence] = VERDICT[d.info.safety];
 
-  const fact = (heading, text) => (text ? [el("h3", { textContent: heading }), el("p", { textContent: text })] : []);
+  const fact = (label, text) => (text ? [el("h3", { textContent: label }), el("p", { textContent: text })] : []);
   const running = el("p", { textContent: "checking" });
   const more = el(
     "details",
     {},
-    el("summary", { textContent: "more" }),
-    ...(known ? fact("if you delete it", `${d.info.if_delete} ${d.info.get_back ? `To get it back: ${d.info.get_back}` : ""}`) : []),
-    ...fact("inside", isDir && !mystery ? kinds : ""),
-    ...fact("last changed", day(d.newest)),
-    el("h3", { textContent: "open right now by" }),
+    el("summary", { textContent: "More" }),
+    ...(external || d.info.source === "unknown" ? [] : fact("If you delete it", `${d.info.if_delete} ${d.info.get_back ? `To get it back: ${d.info.get_back}` : ""}`)),
+    ...fact("Inside", isDir && !mystery ? kinds : ""),
+    ...fact("Last changed", day(d.newest)),
+    el("h3", { textContent: "Open right now by" }),
     running,
+    button("Copy path", () => navigator.clipboard.writeText(path), "button copy"),
   );
   let asked = false;
   more.ontoggle = async () => {
@@ -367,22 +506,20 @@ async function card(side, path, isDir, goBack) {
     running.textContent = names.length > 15 ? `${names.length} programs. This is a busy folder.` : names.join(", ") || "Nothing.";
   };
 
-  const here = tab === "folders" && path === state.screen.path;
+  const here = page === "folders" && path === state.screen.path;
   side.replaceChildren(
-    goBack ? button("< back", goBack, "crumb") : "",
-    el("h2", { textContent: title }),
+    el("h2", { textContent: heading }),
     el("p", { className: "soft", textContent: short(path) }),
-    el("p", {}, el("b", { textContent: `${size(d.size)}  ` }), drive ? "" : tag(d.info.safety)),
-    d.info.source === "external" ? "" : el("p", { className: "what", textContent: d.info.what }),
-    ...(mystery ? fact("inside", kinds) : []),
+    el("p", { className: "big", textContent: size(d.size) }),
+    external ? "" : el("p", { className: "what", textContent: d.info.what }),
+    external ? "" : el("div", { className: `verdict ${d.info.safety}` }, el("b", { textContent: word }), el("p", { textContent: sentence })),
+    ...(mystery ? fact("Inside", kinds) : []),
     el(
       "div",
       { className: "actions" },
-      isDir && !here ? button("open", () => go({ tab: "folders", path })) : null,
-      !isDir && tab !== "folders" ? button("go to folder", () => go({ tab: "folders", path: parentOf(path) })) : null,
-      button("show in Finder", () => invoke("reveal", { path })),
-      isDir && !here ? button("rescan", () => rescan([path])) : null,
-      button("copy path", () => navigator.clipboard.writeText(path)),
+      isDir && !here ? button("Open", () => openFolder(path)) : null,
+      !isDir && page !== "folders" ? button("Go to folder", () => openFolder(parentOf(path))) : null,
+      button("Show in Finder", () => invoke("reveal", { path })),
     ),
     more,
   );
@@ -396,8 +533,8 @@ async function rescan(paths) {
   if (rescanning) return;
   rescanning = true;
   const { drive } = state.screen;
-  const note = document.querySelector(".legend");
-  note?.append(el("span", { className: "note cursor", textContent: "rescanning" }));
+  const note = document.querySelector("header .note");
+  if (note) note.textContent = "rescanning…";
   try {
     let before = 0;
     let after = 0;
@@ -408,18 +545,19 @@ async function rescan(paths) {
       if (r.gone && state.screen.path === path) state.screen = { ...state.screen, path: parentOf(path) };
     }
     state.summaries[drive] = await invoke("summary", { drive });
-    state.note = before === after ? `rescanned: still ${size(after)}` : `rescanned: ${size(before)} is now ${size(after)}`;
+    state.note = before === after ? `No change: ${size(after)}` : `${size(before)} is now ${size(after)}`;
   } catch (error) {
-    state.note = `rescan failed: ${error}`;
+    state.note = `Rescan failed: ${error}`;
   } finally {
     rescanning = false;
   }
   render();
 }
 
+/** Inside a folder, only that folder. Anywhere else, the whole disk. */
 function rescanHere() {
-  const { drive, tab, path } = state.screen;
-  if (tab === "folders" && path !== drive) rescan([path]);
+  const { drive, page, path } = state.screen;
+  if (page === "folders" && path !== drive) rescan([path]);
   else scan(state.screen);
 }
 
@@ -429,7 +567,7 @@ function move(step) {
   const rows = [...document.querySelectorAll(".list .row")];
   if (!rows.length) return;
   const at = rows.findIndex((r) => r.classList.contains("on"));
-  const next = rows[Math.max(0, Math.min(rows.length - 1, at + step))];
+  const next = rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + step))];
   next.focus();
   next.scrollIntoView({ block: "nearest" });
   next.select();
@@ -439,22 +577,21 @@ addEventListener("keydown", (event) => {
   if (state.view !== "main") return;
   const { key, metaKey } = event;
   const selected = document.querySelector(".list .row.on");
-  const onButton = document.activeElement?.tagName === "BUTTON" || document.activeElement?.tagName === "SUMMARY";
+  const focused = document.activeElement;
+  const onControl = ["BUTTON", "SUMMARY", "INPUT"].includes(focused?.tagName) && !focused.classList.contains("row");
   let action;
-  if (metaKey) {
-    const tabs = [...document.querySelectorAll("nav button:not(.arrow)")];
-    action = { "[": back, ArrowLeft: back, "]": forward, ArrowRight: forward, ArrowUp: up, r: rescanHere }[key] ?? tabs[key - 1]?.onclick;
-  } else if (key === "ArrowDown") action = () => move(1);
+  if (metaKey) action = { "[": back, ArrowLeft: back, "]": forward, ArrowRight: forward, ArrowUp: up, ArrowDown: selected?.open, r: rescanHere }[key];
+  else if (key === "ArrowDown") action = () => move(1);
   else if (key === "ArrowUp") action = () => move(-1);
   else if (key === "ArrowLeft" || key === "Backspace") action = back;
   else if (key === "ArrowRight") action = selected?.open;
-  else if (key === "Enter" && (!onButton || document.activeElement.classList.contains("row"))) action = selected?.open ?? selected?.select;
+  else if (key === "Enter" && !onControl) action = selected?.open;
   if (!action) return;
   event.preventDefault();
   action();
 });
 
-// Side buttons on a mouse.
+// Side buttons on a mouse. Mouse tools that send a swipe instead are handled in main.rs.
 for (const type of ["mousedown", "mouseup"]) {
   addEventListener(type, (event) => {
     if (event.button !== 3 && event.button !== 4) return;

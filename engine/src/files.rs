@@ -1,5 +1,6 @@
 //! The "files" screen: what your big files are, whatever folder they're in.
 
+use crate::know::{self, Safety};
 use crate::scan::Node;
 use crate::Library;
 use serde::Serialize;
@@ -94,7 +95,9 @@ impl Library {
                 || matches!(d.name.as_str(), "node_modules" | "site-packages" | "miniconda3" | "anaconda3")
                 || child == format!("{}/go/pkg", self.home)
                 || child == format!("{}/Library", self.home);
-            if everything || !software {
+            // Build output and downloaded packages come back by themselves.
+            let rebuilt = || know::direct(&child, &self.home, &self.apps).is_some_and(|(i, _)| matches!(i.safety, Safety::Clear | Safety::Redownload));
+            if everything || !(software || rebuilt()) {
                 self.gather(d, child, everything, out);
             }
         }

@@ -1,6 +1,6 @@
 //! The window. Every command here only reads; the app has no way to delete anything.
 
-use engine::{files::Files, scan, Details, Folder, Group, Item, Library, Rescan, Summary};
+use engine::{files::Files, overview::Overview, scan, Details, Folder, Group, Item, Library, Rescan, Summary};
 use std::collections::HashMap;
 use std::process::Command;
 use std::sync::atomic::Ordering::Relaxed;
@@ -115,6 +115,21 @@ async fn files(app: State<'_, App>, drive: String, kind: String, old: bool, ever
 }
 
 #[tauri::command]
+async fn overview(app: State<'_, App>) -> Result<Overview, String> {
+    read(&app, String::new(), |l| l.overview()).await
+}
+
+#[tauri::command]
+async fn yours(app: State<'_, App>) -> Result<Vec<Item>, String> {
+    read(&app, String::new(), |l| l.yours()).await
+}
+
+#[tauri::command]
+async fn others(app: State<'_, App>) -> Result<Vec<Item>, String> {
+    read(&app, String::new(), |l| l.others()).await
+}
+
+#[tauri::command]
 async fn groups(app: State<'_, App>) -> Result<Vec<Group>, String> {
     read(&app, String::new(), |l| l.groups()).await
 }
@@ -176,7 +191,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            drives, start_scan, rescan, summary, progress, folder, files, groups, easy_wins, details, in_use, reveal,
+            drives, start_scan, rescan, summary, progress, folder, files, overview, yours, others, groups, easy_wins, details, in_use, reveal,
             open_access_settings
         ])
         .run(tauri::generate_context!())
