@@ -32,6 +32,7 @@ const state = {
   old: false,
   everything: false,
   note: "",
+  trashed: false, // shows "Open Trash" beside the note
 };
 
 function el(tag, props = {}, ...children) {
@@ -51,7 +52,7 @@ function size(bytes) {
   return `${Math.max(bytes ? 1 : 0, Math.round(bytes / 1e3))} KB`;
 }
 
-const short = (path) => path.replace(/^\/Users\/[^/]+/, "~");
+const short = (path) => path.replace(/^\/Users\/(?!Shared(\/|$))[^/]+/, "~");
 const day = (seconds) => (seconds ? new Date(seconds * 1000).toLocaleDateString() : "");
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/"));
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
@@ -59,11 +60,16 @@ const driveName = (path) => state.drives.find((d) => d.path === path)?.name ?? "
 
 /* Moving between screens */
 
+function clearNote() {
+  state.note = "";
+  state.trashed = false;
+}
+
 function go(change) {
   state.past.push(state.screen);
   state.future = [];
   state.screen = { ...state.screen, ...change };
-  state.note = "";
+  clearNote();
   render();
 }
 
@@ -71,7 +77,7 @@ function travel(from, to) {
   if (state.view !== "main" || !from.length) return;
   to.push(state.screen);
   state.screen = from.pop();
-  state.note = "";
+  clearNote();
   render();
 }
 const back = () => travel(state.past, state.future);
@@ -105,7 +111,7 @@ function welcome() {
       el("p", { textContent: "See what's filling your Mac, what each thing is, and what's safe to remove." }),
       button("Scan this Mac", () => scan(START), "button main-button"),
       ...state.drives.map((d) => button(`Scan ${d.name}`, () => scan({ ...START, drive: d.path, path: d.path, page: "folders" }))),
-      el("p", { className: "soft", textContent: "It only looks. Nothing gets deleted." }),
+      el("p", { className: "soft", textContent: "Nothing goes anywhere unless you say so, and then only to the Trash." }),
       el("p", { className: "soft version", textContent: state.version }),
     ),
   );
@@ -129,6 +135,7 @@ async function scan(screen) {
     }
     state.screen = screen;
     state.view = "main";
+    clearNote();
     render();
   } catch (error) {
     title.textContent = "SCAN FAILED";
@@ -192,16 +199,20 @@ function toolbar() {
     arrow("‹", "Back (⌘[ or mouse back)", back, state.past),
     arrow("›", "Forward (⌘] or mouse forward)", forward, state.future),
     title(),
-    el("span", { className: "note", textContent: state.note }),
+    el("span", { className: "note" }),
     button("Rescan", rescanHere),
   );
 }
 
 function render() {
   if (state.view !== "main") return;
+  asking = false;
   const list = el("div", { className: "list" });
   const side = el("aside", {}, el("p", { className: "soft", textContent: "Click anything to see what it is. Double-click to look inside." }));
-  document.body.replaceChildren(sidebar(), el("div", { className: "page" }, toolbar(), el("main", {}, list, side)));
+  const status = state.note
+    ? el("div", { className: "status" }, el("span", { textContent: state.note }), state.trashed ? button("Open Trash", () => invoke("open_trash")) : "")
+    : "";
+  document.body.replaceChildren(sidebar(), el("div", { className: "page" }, toolbar(), status, el("main", {}, list, side)));
   const pages = { overview: showOverview, apps: showApps, app: showApp, files: showFiles, free: showFree, yours: showYours, others: showOthers, folders: showFolders };
   // A page that finishes late writes into a list that's no longer on screen.
   pages[state.screen.page](list, side);
@@ -214,7 +225,7 @@ function highlight(row) {
   row.classList.add("on");
 }
 
-function row({ name, sub = "", safety, bytes, max, select, open, activate, swatch }) {
+function row({ name, sub = "", safety, bytes, max, select, open, activate, swatch, path }) {
   const meter = el("div", { className: "meter" });
   meter.style.width = `${max ? (100 * bytes) / max : 0}%`;
   // "Check first" is the normal case, so only the answers that stand out get a badge.
@@ -235,6 +246,7 @@ function row({ name, sub = "", safety, bytes, max, select, open, activate, swatc
     select();
   };
   node.open = open;
+  node.path = path;
   node.onclick = (event) => (open && event.target === chevron ? open() : node.select());
   node.ondblclick = () => (open ?? activate)?.();
   return node;
@@ -257,6 +269,7 @@ function folderRow(item, max, side) {
     safety: external ? undefined : item.safety,
     bytes: item.size,
     max,
+    path: item.path,
     select: () => card(side, item.path, true),
     open: () => openFolder(item.path),
   });
@@ -352,6 +365,7 @@ async function showApp(list, side) {
         safety: p.safety,
         bytes: p.size,
         max: group.parts[0].size,
+        path: p.path,
         select: () => card(side, p.path, true),
         open: () => openFolder(p.path),
       }),
@@ -387,12 +401,12 @@ async function showFree(list, side) {
       el("h2", { className: "section", textContent: `${heading}: ${size(total)}` }),
       empty(about),
       ...these.map((w) =>
-        row({ name: w.title, sub: short(w.path), bytes: w.size, max: wins[0].size, select: () => card(side, w.path, true), open: () => openFolder(w.path) }),
+        row({ name: w.title, sub: short(w.path), bytes: w.size, max: wins[0].size, path: w.path, select: () => card(side, w.path, true), open: () => openFolder(w.path) }),
       ),
     ];
   };
   list.append(
-    empty("Void doesn't delete anything. To remove something, click it and use Show in Finder."),
+    empty("Click something, then Move to Trash. The space comes back when you empty the Trash."),
     ...section("clear", "Safe to clear", "Comes back by itself. Nothing to reinstall."),
     ...section("redownload", "Can go, if you don't mind downloading it again", "Whatever uses it stops working until you do."),
   );
@@ -411,7 +425,7 @@ async function showFolders(list, side) {
   const add = (item) => {
     if (item.is_dir) return list.append(folderRow(item, max, side));
     const select = () => card(side, item.path, false);
-    list.append(row({ name: item.name, sub: "file", bytes: item.size, max, select, activate: () => invoke("reveal", { path: item.path }) }));
+    list.append(row({ name: item.name, sub: "file", bytes: item.size, max, path: item.path, select, activate: () => invoke("reveal", { path: item.path }) }));
   };
   // Specks under 1 MB are folded away, not dropped.
   const big = folder.items.filter((i) => i.size >= 1e6);
@@ -462,6 +476,7 @@ async function showFiles(list, side) {
         sub: `${where}  ·  ${day(f.changed)}`,
         bytes: f.size,
         max: found.items[0].size,
+        path: f.path,
         select: () => card(side, f.path, f.bundle),
         activate: () => invoke("reveal", { path: f.path }),
       }),
@@ -480,7 +495,8 @@ async function card(side, path, isDir) {
   if (side.dataset.path !== path) return;
 
   const external = d.info.source === "external";
-  const heading = !isDir || d.info.title === "Unrecognised" ? nameOf(path) : d.info.title;
+  // "Part of: ..." says less than the name you clicked on.
+  const heading = !isDir || d.info.title === "Unrecognised" || d.info.source === "inside" ? nameOf(path) : d.info.title;
   const kinds = d.sampled ? "" : d.kinds.slice(0, 3).map(([ext, n]) => `${ext} ${size(n)}`).join(", ");
   // For a mystery folder, what's inside is the best clue, so it isn't folded away.
   const mystery = isDir && ["unknown", "guess", "external"].includes(d.info.source);
@@ -521,9 +537,81 @@ async function card(side, path, isDir) {
       isDir && !here ? button("Open", () => openFolder(path)) : null,
       !isDir && page !== "folders" ? button("Go to folder", () => openFolder(parentOf(path))) : null,
       button("Show in Finder", () => invoke("reveal", { path })),
+      d.blocked ? null : button("Move to Trash", () => askToTrash(path), "button danger"),
+      d.blocked?.startsWith("Already in the Trash") ? button("Open Trash", () => invoke("open_trash")) : null,
     ),
+    d.blocked ? el("p", { className: "soft why", textContent: d.blocked }) : "",
     more,
   );
+}
+
+/* Move to the Trash: always asked first */
+
+let asking = false;
+
+async function askToTrash(path) {
+  if (asking) return;
+  asking = true;
+  const { drive } = state.screen;
+  const d = await invoke("details", { drive, path });
+  if (d.blocked) {
+    asking = false;
+    state.note = d.blocked;
+    return render();
+  }
+  const running = el("p", { className: "soft", textContent: "checking if anything is using it…" });
+  const problem = el("p", { className: "problem" });
+  const close = () => {
+    asking = false;
+    shade.remove();
+  };
+  const cancel = button("Cancel", close);
+  const go_ahead = button("Move to Trash", async () => {
+    go_ahead.disabled = cancel.disabled = true;
+    try {
+      await invoke("trash", { drive, path });
+    } catch (error) {
+      problem.textContent = `It didn't move: ${error}`;
+      cancel.disabled = false;
+      cancel.textContent = "Close";
+      return;
+    }
+    close();
+    state.summaries[drive] = await invoke("summary", { drive });
+    // If you were inside what just left, step out.
+    const here = state.screen.path;
+    if (here === path || here.startsWith(`${path}/`)) state.screen = { ...state.screen, path: parentOf(path) };
+    state.note = `In the Trash. Empty it to get ${size(d.size)} back.`;
+    state.trashed = true;
+    render();
+  }, "button danger");
+  const [word, sentence] = VERDICT[d.info.safety];
+  const shade = el(
+    "div",
+    { className: "shade" },
+    el(
+      "div",
+      { className: "ask", role: "alertdialog" },
+      el("h2", { textContent: `Move “${nameOf(path)}” to the Trash?` }),
+      el("p", { className: "soft", textContent: short(path) }),
+      el("p", { className: "big", textContent: size(d.size) }),
+      d.info.source === "external" ? "" : el("p", {}, el("b", { textContent: `${word}. ` }), sentence),
+      running,
+      el("p", { className: "soft", textContent: "You can put it back until you empty the Trash." }),
+      problem,
+      el("div", { className: "actions" }, cancel, go_ahead),
+    ),
+  );
+  shade.onkeydown = (event) => event.key === "Escape" && !cancel.disabled && close();
+  document.body.append(shade);
+  cancel.focus();
+  const names = await invoke("in_use", { path });
+  running.className = names.length ? "problem" : "soft";
+  running.textContent = !names.length
+    ? "Nothing has it open."
+    : names.length > 6
+      ? `${names.length} programs have it open. Quit them first.`
+      : `Open right now by ${names.join(", ")}. Quit first.`;
 }
 
 /* Rescan just a part */
@@ -575,13 +663,14 @@ function move(step) {
 }
 
 addEventListener("keydown", (event) => {
-  if (state.view !== "main") return;
+  // While the question is up, keys belong to it.
+  if (state.view !== "main" || asking) return;
   const { key, metaKey } = event;
   const selected = document.querySelector(".list .row.on");
   const focused = document.activeElement;
   const onControl = ["BUTTON", "SUMMARY", "INPUT"].includes(focused?.tagName) && !focused.classList.contains("row");
   let action;
-  if (metaKey) action = { "[": back, ArrowLeft: back, "]": forward, ArrowRight: forward, ArrowUp: up, ArrowDown: selected?.open, r: rescanHere }[key];
+  if (metaKey) action = { "[": back, ArrowLeft: back, "]": forward, ArrowRight: forward, ArrowUp: up, ArrowDown: selected?.open, r: rescanHere, Backspace: selected?.path && (() => askToTrash(selected.path)) }[key];
   else if (key === "ArrowDown") action = () => move(1);
   else if (key === "ArrowUp") action = () => move(-1);
   else if (key === "ArrowLeft" || key === "Backspace") action = back;
@@ -608,6 +697,7 @@ async function watchDrives() {
   const names = (list) => list.map((d) => d.path).join("\n");
   if (names(drives) === names(state.drives)) return;
   state.drives = drives;
+  asking = false;
   const here = (path) => !path || drives.some((d) => d.path === path);
   for (const path of Object.keys(state.summaries)) if (!here(path)) delete state.summaries[path];
   state.past = state.past.filter((s) => here(s.drive));

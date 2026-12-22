@@ -4,6 +4,7 @@ pub mod apps;
 pub mod files;
 pub mod know;
 pub mod overview;
+pub mod remove;
 pub mod scan;
 
 use apps::App;
@@ -95,6 +96,8 @@ pub struct Details {
     pub kinds: Vec<(String, u64)>,
     /// True when the folder was too big to read it all, so `kinds` would mislead.
     pub sampled: bool,
+    /// Why Void won't move this to the Trash. `None` means it will.
+    pub blocked: Option<&'static str>,
 }
 
 const SHOWN_FILES: usize = 100;
@@ -171,6 +174,23 @@ impl Library {
             self.apps = apps::installed(&self.home);
         }
         Rescan { before, after, gone }
+    }
+
+    pub fn refusal(&self, path: &str) -> Option<&'static str> {
+        remove::refusal(path, &self.home, &self.apps, &self.prefix)
+    }
+
+    /// Keep the totals right after `path` was moved to `landed`, in the Trash.
+    /// `bytes` is its size if it was a file; folders are already counted.
+    pub fn moved(&mut self, path: &str, landed: &str, bytes: u64) {
+        let Some(from) = self.parts(path) else { return };
+        let Some(taken) = self.root.take(&from, bytes) else { return };
+        if let Some(to) = self.parts(landed) {
+            self.root.put(&to, taken);
+        }
+        if self.prefix.is_empty() {
+            self.apps = apps::installed(&self.home);
+        }
     }
 
     fn item(&self, name: String, path: String, size: u64, is_dir: bool, locked: bool) -> Item {
@@ -340,7 +360,8 @@ impl Library {
                 .map(|m| (scan::on_disk(&m), std::os::unix::fs::MetadataExt::mtime(&m)))
                 .unwrap_or_default(),
         };
-        Details { info: know::explain(path, &self.home, &self.apps), size, newest, kinds, sampled: budget == 0 }
+        let blocked = self.refusal(path);
+        Details { info: know::explain(path, &self.home, &self.apps), size, newest, kinds, sampled: budget == 0, blocked }
     }
 }
 

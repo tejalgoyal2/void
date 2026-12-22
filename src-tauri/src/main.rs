@@ -1,7 +1,10 @@
-//! The window. Every command here only reads; the app has no way to delete anything.
+//! The window. Every command here only reads, except `trash`, which moves one
+//! item to the Trash. Nothing is ever deleted for good.
 
 use engine::{files::Files, overview::Overview, scan, Details, Folder, Group, Item, Library, Rescan, Summary};
+use objc2_foundation::{NSFileManager, NSString, NSURL};
 use std::collections::HashMap;
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, RwLock};
@@ -149,6 +152,46 @@ async fn in_use(path: String) -> Result<Vec<String>, String> {
     slow(move || Ok(engine::in_use(&path))).await
 }
 
+/// macOS does the moving, so the item can be put back from the Trash.
+/// Returns where it landed.
+fn move_to_trash(path: &str) -> Result<String, String> {
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+    let mut landed = None;
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url, Some(&mut landed))
+        .map_err(|e| e.localizedDescription().to_string())?;
+    Ok(landed.and_then(|url| url.path()).map(|p| p.to_string()).unwrap_or_default())
+}
+
+#[tauri::command]
+async fn trash(app: State<'_, App>, drive: String, path: String) -> Result<(), String> {
+    let libraries = app.libraries.clone();
+    slow(move || {
+        // Checked here, not just on screen.
+        if let Some(why) = libraries.read().unwrap().get(&drive).ok_or("Scan first")?.refusal(&path) {
+            return Err(why.to_string());
+        }
+        // A shortcut part way along could lead somewhere the check never saw.
+        let parent = Path::new(&path).parent().ok_or("Nothing to move")?;
+        if std::fs::canonicalize(parent).map_err(|e| e.to_string())? != parent {
+            return Err("The way to this goes through a shortcut. Use Finder for this one.".into());
+        }
+        let meta = std::fs::symlink_metadata(&path).map_err(|_| "It's already gone. Rescan to update.")?;
+        let bytes = if meta.is_dir() { 0 } else { scan::on_disk(&meta) };
+        let landed = move_to_trash(&path)?;
+        if let Some(library) = libraries.write().unwrap().get_mut(&drive) {
+            library.moved(&path, &landed, bytes);
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+fn open_trash() -> Result<(), String> {
+    Command::new("/usr/bin/open").arg(format!("{}/.Trash", home())).status().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn reveal(path: String) -> Result<(), String> {
     // "-R" shows the item in Finder. It never opens or runs it.
@@ -192,8 +235,24 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             drives, start_scan, rescan, summary, progress, folder, files, overview, yours, others, groups, easy_wins, details, in_use, reveal,
-            open_access_settings
+            open_access_settings, trash, open_trash
         ])
         .run(tauri::generate_context!())
         .expect("could not open the window");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trashed_things_can_be_put_back() {
+        let path = format!("{}/void-trash-test-{}", home(), std::process::id());
+        std::fs::write(&path, "made by a test").unwrap();
+        let landed = move_to_trash(&path).unwrap();
+        assert!(!Path::new(&path).exists());
+        assert!(landed.contains("/.Trash/"), "{landed}");
+        assert_eq!(std::fs::read_to_string(&landed).unwrap(), "made by a test");
+        std::fs::remove_file(landed).unwrap();
+    }
 }

@@ -3,6 +3,8 @@
 ## 0.3.0
 
 - New layout built around one question: what's filling my Mac, and can I remove it?
+- **Move to Trash**, from the side panel or with ⌘⌫. It always asks first, says if something has the item open, and never deletes for good
+- Void refuses to move macOS, your main folders, keys and passwords, iCloud folders, or pieces of an app or photo library
 - **Overview** says how much is safe to clear and where the space went, in plain groups
 - Works like Finder: a sidebar, back and forward, click to see, double-click to open
 - One answer per thing: safe to clear, re-downloads, check first, leave it, not sure

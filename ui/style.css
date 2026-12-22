@@ -1,5 +1,5 @@
-/* One colour, in shades. Looks like a terminal, behaves like Finder. */
-:root { --bg: #050805; --panel: #0a110b; --line: #17331f; --dim: #6a9776; --text: #c3ecce; --green: #39ff6a; }
+/* One colour, in shades, plus amber for taking things away. Looks like a terminal, behaves like Finder. */
+:root { --bg: #050805; --panel: #0a110b; --line: #17331f; --dim: #6a9776; --text: #c3ecce; --green: #39ff6a; --warn: #ffb454; }
 * { box-sizing: border-box; margin: 0; }
 body { font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; color-scheme: dark; user-select: none; -webkit-user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -27,6 +27,7 @@ header h1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
 .crumb { padding: 0 3px; }
 .crumb:hover { color: var(--green); }
 .note { color: var(--green); white-space: nowrap; }
+.status { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 14px; color: var(--green); border-bottom: 1px solid var(--line); background: var(--panel); }
 .button { color: var(--green); border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; }
 .button:hover { border-color: var(--green); }
 .main-button { background: var(--green); border-color: var(--green); color: var(--bg); font-weight: 700; white-space: nowrap; }
@@ -82,6 +83,16 @@ aside .what { font-size: 14px; margin-top: 6px; }
 details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 10px; }
 summary { cursor: pointer; color: var(--dim); }
 .copy { margin-top: 14px; }
+.why { margin-top: 10px; font-size: 12px; }
+/* The one thing that takes something away is the one thing that isn't green. */
+.danger { color: var(--warn); border-color: var(--warn); }
+.danger:hover { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+.problem { color: var(--warn); }
+.shade { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #050805d9; }
+.ask { width: min(440px, 100%); max-height: 100%; overflow: auto; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.ask p { margin-top: 8px; }
+.ask .big { font-size: 24px; color: var(--green); }
+.ask .actions { justify-content: flex-end; }
 
 .center { margin: auto; text-align: center; padding: 30px; max-width: 460px; }
 .center h1 { font-size: 34px; letter-spacing: .3em; color: var(--green); margin-bottom: 8px; padding-left: .3em; }

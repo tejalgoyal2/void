@@ -145,6 +145,70 @@ impl Node {
     }
 }
 
+/// Something lifted out of the tree, on its way to the Trash.
+pub enum Taken {
+    Folder(Node),
+    File { size: u64, changed: i64 },
+}
+
+impl Taken {
+    fn totals(&self) -> (u64, u64) {
+        match self {
+            Taken::Folder(n) => (n.size, n.files),
+            Taken::File { size, .. } => (*size, 1),
+        }
+    }
+}
+
+impl Node {
+    /// Remove a folder, or a file of `bytes`, and fix every total above it.
+    pub fn take(&mut self, parts: &[&str], bytes: u64) -> Option<Taken> {
+        let (first, rest) = parts.split_first()?;
+        let at = self.dirs.iter().position(|d| d.name == *first);
+        let taken = if rest.is_empty() {
+            match at {
+                Some(i) => Taken::Folder(self.dirs.remove(i)),
+                None => {
+                    let big = self.big.iter().position(|f| f.name == *first);
+                    let changed = big.map_or(self.newest, |i| self.big.remove(i).changed);
+                    Taken::File { size: bytes, changed }
+                }
+            }
+        } else {
+            self.dirs[at?].take(rest, bytes)?
+        };
+        let (size, files) = taken.totals();
+        self.size = self.size.saturating_sub(size);
+        self.files = self.files.saturating_sub(files);
+        self.dirs.sort_by(|a, b| b.size.cmp(&a.size));
+        Some(taken)
+    }
+
+    /// Add what was taken under a new name, making the folders on the way there.
+    pub fn put(&mut self, parts: &[&str], taken: Taken) {
+        let Some((first, rest)) = parts.split_first() else { return };
+        let (size, files) = taken.totals();
+        self.size += size;
+        self.files += files;
+        if rest.is_empty() {
+            match taken {
+                Taken::Folder(node) => self.dirs.push(Node { name: first.to_string(), ..node }),
+                Taken::File { size, changed } if size >= BIG => {
+                    self.big.push(BigFile { name: first.to_string(), size, changed });
+                }
+                Taken::File { .. } => {}
+            }
+        } else {
+            let at = self.dirs.iter().position(|d| d.name == *first).unwrap_or_else(|| {
+                self.dirs.push(Node { name: first.to_string(), size: 0, files: 0, newest: 0, locked: false, dirs: Vec::new(), big: Vec::new() });
+                self.dirs.len() - 1
+            });
+            self.dirs[at].put(rest, taken);
+        }
+        self.dirs.sort_by(|a, b| b.size.cmp(&a.size));
+    }
+}
+
 /// (total, free) bytes of the disk that holds `path`.
 pub fn space(path: &str) -> (u64, u64) {
     let Ok(path) = std::ffi::CString::new(path) else { return (0, 0) };
@@ -253,6 +317,30 @@ mod tests {
 
         assert!(node.size >= 8192 && node.size < 1 << 20, "got {}", node.size);
         assert_eq!(node.find("sub").unwrap().files, 1, "hard link counted twice");
+    }
+
+    #[test]
+    fn moving_to_the_trash_keeps_the_totals() {
+        let dir = std::env::temp_dir().join(format!("void-move-{}", std::process::id()));
+        fs::create_dir_all(dir.join("a/b")).unwrap();
+        fs::create_dir_all(dir.join("trash")).unwrap();
+        fs::write(dir.join("a/b/big"), vec![1u8; 2_000_000]).unwrap();
+        fs::write(dir.join("a/one"), vec![1u8; 2_000_000]).unwrap();
+        let mut tree = scan_at(&dir, &Progress::default());
+        fs::remove_dir_all(&dir).unwrap();
+        let (size, files) = (tree.size, tree.files);
+        let one = tree.find("a").unwrap().big[0].size;
+
+        let folder = tree.take(&["a", "b"], 0).unwrap();
+        tree.put(&["trash", "b"], folder);
+        let file = tree.take(&["a", "one"], one).unwrap();
+        tree.put(&["trash", "one 2"], file);
+
+        assert_eq!((tree.size, tree.files), (size, files), "nothing left the disk");
+        assert_eq!(tree.find("a").unwrap().size, 0);
+        assert_eq!(tree.find("trash").unwrap().size, size);
+        assert_eq!(tree.find("trash").unwrap().big[0].name, "one 2");
+        assert!(tree.find("trash/b").is_some());
     }
 
     #[test]
