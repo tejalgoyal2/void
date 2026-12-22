@@ -101,7 +101,7 @@ function welcome() {
     el(
       "div",
       { className: "center" },
-      el("h1", { className: "cursor", textContent: "VOID" }),
+      el("h1", { textContent: "VOID" }),
       el("p", { textContent: "See what's filling your Mac, what each thing is, and what's safe to remove." }),
       button("Scan this Mac", () => scan(START), "button main-button"),
       ...state.drives.map((d) => button(`Scan ${d.name}`, () => scan({ ...START, drive: d.path, path: d.path, page: "folders" }))),
@@ -132,6 +132,7 @@ async function scan(screen) {
     render();
   } catch (error) {
     title.textContent = "SCAN FAILED";
+    title.className = "";
     count.textContent = String(error);
     count.after(button("Back", () => (before === "main" ? ((state.view = "main"), render()) : welcome())));
   } finally {

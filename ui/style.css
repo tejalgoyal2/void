@@ -84,7 +84,9 @@ summary { cursor: pointer; color: var(--dim); }
 .copy { margin-top: 14px; }
 
 .center { margin: auto; text-align: center; padding: 30px; max-width: 460px; }
-.center h1 { font-size: 34px; letter-spacing: .3em; color: var(--green); margin-bottom: 8px; }
+.center h1 { font-size: 34px; letter-spacing: .3em; color: var(--green); margin-bottom: 8px; padding-left: .3em; }
+/* Centre the word, not the word plus its cursor. The padding above evens out the spacing after the last letter. */
+.center h1.cursor::after { position: absolute; }
 .center .button { display: block; margin: 18px auto 0; padding: 7px 18px; }
 .center .soft { margin-top: 18px; }
 .center .version { margin-top: 24px; font-size: 11px; }

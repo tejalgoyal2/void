@@ -9,8 +9,6 @@ nav { display: flex; justify-content: space-between; padding-block: 20px; }
 nav a { text-decoration: none; }
 nav span a { margin-left: 22px; }
 .mark { letter-spacing: .3em; font-weight: 700; }
-.cursor { animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
 .soft { color: var(--dim); font-size: 13px; }
 
 header { padding: 24px 0 32px; }
@@ -77,4 +75,4 @@ footer { padding-block: 60px 40px; }
   td::before { content: attr(data-h) ": "; color: var(--dim); }
   .labels li { grid-template-columns: 1fr; gap: 2px; }
 }
-@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
