@@ -76,6 +76,20 @@ pub fn refusal(path: &str, home: &str, apps: &[App], drive: &str) -> Option<&'st
     (know::explain(path, home, apps).safety == Safety::Keep).then_some(NEEDED)
 }
 
+/// The same question for a piece of an app being uninstalled. Those can also sit
+/// in the Mac-wide Library, but only right inside the places apps use.
+pub fn leftover_refusal(path: &str, home: &str) -> Option<&'static str> {
+    const PLACES: &[&str] = &["Application Support", "Caches", "Logs", "Preferences", "LaunchAgents", "LaunchDaemons", "PrivilegedHelperTools"];
+    if let Some(rest) = inside(path, "/Library") {
+        let parts: Vec<&str> = rest.split('/').collect();
+        let plain = parts.iter().all(|p| !matches!(*p, "" | "." | ".."));
+        let fine = plain && (2..=3).contains(&parts.len()) && PLACES.contains(&parts[0]);
+        let apples = parts.get(1).is_some_and(|n| n.to_lowercase().starts_with("com.apple."));
+        return (!fine || apples).then_some(NOT_YOURS);
+    }
+    refusal(path, home, &[], "")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,6 +139,16 @@ mod tests {
             "/Users/me/Pictures/Photos Library.photoslibrary/originals",
             "/Users/me/Library/Containers/com.apple.Notes",
         ] {
+            assert!(no(path).is_some(), "{path}");
+        }
+    }
+
+    #[test]
+    fn uninstalling_reaches_the_shared_library_but_not_far() {
+        let no = |path| leftover_refusal(path, HOME);
+        assert_eq!(no("/Library/LaunchDaemons/com.x.helper.plist"), None);
+        assert_eq!(no("/Library/Application Support/X"), None);
+        for path in ["/Library/LaunchDaemons", "/Library/LaunchDaemons/com.apple.x.plist", "/Library/Keychains/System.keychain", "/Library/Caches/../Keychains", "/System/Library/Caches/x", "/Users/me/Library/Caches", "/Users/me/Library/Containers/com.apple.Notes"] {
             assert!(no(path).is_some(), "{path}");
         }
     }

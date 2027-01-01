@@ -1,40 +1,35 @@
 # Void
 
-[![What is UBF8T346G9.Office? Know what's filling your Mac before you delete it.](site/og.png)](https://void.tgoyal.me)
+[![Void showing where the space on a Mac went, and how much is safe to clear](site/og.png)](https://void.tgoyal.me)
 
-See what is using your Mac's storage, and find out what each thing actually is.
+See what's filling your Mac, and clear it. Apps go with everything they left behind.
 
-**[Download for Mac](https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip)** · [void.tgoyal.me](https://void.tgoyal.me) · free and open source
-
-Most cleaners show you sizes and a delete button. Void answers the question that comes first: **what is this folder, and what happens if I remove it?**
-
-Nothing is removed until you say so, and then it only goes to the Trash.
+**[Download for Mac](https://github.com/tejalgoyal2/void/releases/latest/download/Void.zip)** or [try it in your browser](https://void.tgoyal.me). Free and open source.
 
 ## What it does
 
-It answers one question: **my Mac is full, so what is all this, and what can I remove?**
-
-- **Overview:** how much you can clear safely, then where your space went, in plain groups.
-- **Apps:** each app with everything it keeps.
-- **Biggest files:** videos, photos, audio, zips, installers, documents.
-- **Free up space:** what comes back by itself, and what you'd have to download again.
+- **Overview:** how much is safe to clear, and where your space went.
+- **Free up space:** temporary files, old build folders, installers, device backups, forgotten big files, and what deleted apps left behind. Tick what should go. Only things that come back by themselves are ticked for you.
+- **Uninstall apps:** each app with everything it keeps on your Mac, removed together.
 - **All folders:** the whole disk, hidden folders included, with plain names.
+- **Biggest files:** videos, photos, audio, zips, installers and documents, wherever they are.
+- **External drives:** each gets its own place, never counted with your Mac.
 
-It works like Finder: click to see what something is, double-click to go inside. Each thing gets one answer: `safe to clear`, `re-downloads`, `check first`, `leave it` or `not sure`. Void never guesses that a stranger is safe.
+It works like Finder: click to see what something is, double-click to go inside. Each folder gets one answer: `safe to clear`, `re-downloads`, `check first`, `leave it` or `not sure`. Void never guesses that a stranger is safe.
 
-## Deleting
+## Removing things
 
-Click something and choose **Move to Trash**. Void asks first, showing the name, the size and whether anything has it open. The space comes back when you empty the Trash, and until then you can put it back.
+Void always asks first, and things only go to the Trash. **Put back** undoes it. **Empty Trash** gets you the space.
+
+When you uninstall an app, Void asks it to quit, then removes the app with its settings, caches and background helpers. Anything another app also uses is shown but not ticked. If part of it belongs to the whole Mac, macOS asks for your password.
 
 Void will not move:
 
-- macOS, or anything shared by the whole Mac outside Applications and the Shared folder
+- macOS, or anything shared by the whole Mac, apart from the apps you remove and their own files
 - anything it labels `leave it`, and your keys and passwords
 - your main folders, such as Documents or Library (what's inside them can go)
 - iCloud Drive and other synced folders, where deleting would delete everywhere
 - pieces inside an app or a photo library
-
-External drives appear in the sidebar. Changed something? **Rescan** updates just the folder you're in.
 
 | Do this | With |
 |---|---|
@@ -43,6 +38,15 @@ External drives appear in the sidebar. Changed something? **Rescan** updates jus
 | Up a folder | ⌘↑ |
 | Rescan here | ⌘R |
 | Move to Trash | ⌘⌫ |
+| Game overlay | ⌃⌥V, from any app |
+
+## Stats and the game overlay
+
+**Stats** shows CPU, GPU, RAM, GPU RAM, charging, heat, and the frame rate of each screen. The **game overlay** puts the ones you choose in a small box on top of everything, full-screen games included. Pick the corner, and which screen if you have more than one. Clicks go through it.
+
+Nothing is measured until you turn it on. Stats used about 2.5% of one processor core on an M4 Pro, and next to nothing when off.
+
+The frame rate is how often the screen really got a new picture, so it can't go above the screen's refresh rate. Frame rates and some sensors need Apple silicon.
 
 ## Install
 
@@ -54,7 +58,7 @@ Runs on Apple silicon and Intel Macs, macOS 11 or later. It has been tested on A
 
 ### Full Disk Access
 
-macOS hides some folders from every app. To see more, open System Settings > Privacy & Security > Full Disk Access, turn on Void, and reopen it. After updating, you may need to turn it off and on again.
+Without it, the first scan makes macOS ask about a few folders, and some stay hidden. To see more, open System Settings > Privacy & Security > Full Disk Access, turn on Void, and reopen it. After updating, you may need to turn it off and on again.
 
 ### Build it yourself
 
@@ -73,12 +77,12 @@ open dist/Void.app
 - Sizes are the space really used on disk, not the size a file claims. A virtual disk can claim 460 GB and use 8.
 - Hard links are counted once. Cloud-only files are skipped, so a scan never downloads anything.
 - Explanations are built in. Nothing is sent anywhere, and no network is used.
+- Leftovers are matched by bundle id, by the shared folders an app is signed to use, and by exact name. Anything weaker is shown but never ticked.
 - Anything that could not be measured is shown as `Hidden from Void`, not left out.
 
 ## Limits
 
-- No one-click app removal yet. The Apps page lists what each app keeps, and you move those one by one.
-- Things that need your admin password can't be moved from Void.
+- macOS asks for its permissions again after you update, because the app isn't signed with a paid Apple developer account.
 - APFS clones are counted once per copy, so totals can read high.
 - Snapshots and admin-only folders land in `Hidden from Void`.
 - Explanations cover common folders. The rest show as `not sure`.
@@ -87,10 +91,10 @@ open dist/Void.app
 
 | Path | What's in it |
 |---|---|
-| `engine/` | Scanning, app matching and explanations (Rust) |
-| `src-tauri/` | The window and its commands |
+| `engine/` | Scanning, app matching, explanations and sensors (Rust) |
+| `src-tauri/` | The window, menu bar, overlay and everything that removes |
 | `ui/` | The screens (plain HTML, CSS and JavaScript) |
-| `site/` | The web page at void.tgoyal.me |
+| `site/` | The web page at void.tgoyal.me, and the made-up Mac it runs the app on |
 
 ## Releasing
 

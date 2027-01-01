@@ -111,7 +111,7 @@ mod tests {
 
     fn folder(name: &str, files: &[&str], dirs: Vec<Node>) -> Node {
         let big = files.iter().map(|f| BigFile { name: f.to_string(), size: 2_000_000, changed: 0 }).collect();
-        Node { name: name.into(), size: 2_000_000, files: 1, newest: 0, locked: false, dirs, big }
+        Node { name: name.into(), size: 2_000_000, files: 1, dirs, big, ..Node::default() }
     }
 
     #[test]

@@ -28,19 +28,31 @@ fn main() {
         }
         return;
     }
-    println!("\nBY APP");
-    for g in lib.groups().iter().take(12) {
-        println!("  {:>9}  {} ({} places)", gb(g.size), g.name, g.parts.len());
+    let t = std::time::Instant::now();
+    let apps = lib.installed();
+    println!("\nAPPS ({:?})", t.elapsed());
+    let show_app = std::env::args().skip_while(|a| a != "--app").nth(1);
+    for a in apps.iter().filter(|a| show_app.as_ref().is_none_or(|n| a.name.contains(n.as_str()))).take(25) {
+        println!("  {:>9}  {} ({} places, opened {:?})", gb(a.size), a.name, a.pieces.len(), a.opened);
+        for p in a.pieces.iter().filter(|_| show_app.is_some()) {
+            println!("      {:>9} {:?} {}{} {}", gb(p.size), p.kind, p.path.replace(&home, "~"), if p.admin { " [password]" } else { "" }, p.note);
+        }
     }
-    println!("\nYOUR FILES");
-    let files = lib.files("all", false, false);
-    let mut kinds: Vec<_> = files.totals.iter().filter(|k| *k.0 != "all").collect();
-    kinds.sort_by(|a, b| b.1.cmp(a.1));
-    for (kind, size) in kinds {
-        println!("  {:>9}  {kind}", gb(*size));
+    let t = std::time::Instant::now();
+    let left = lib.leftovers();
+    println!("\nLEFT BEHIND ({:?})", t.elapsed());
+    for l in left.iter().take(30) {
+        println!("  {:>9}  {} ({}, {} places)", gb(l.size), l.name, l.id, l.pieces.len());
     }
-    println!("\nEASY WINS");
-    for i in lib.easy_wins().iter().take(14) {
-        println!("  {:>9}  {:?}  {}  {}", gb(i.size), i.safety, i.title, i.path.replace(&home, "~"));
+    println!("\nSPACE");
+    for s in lib.slices(&apps) {
+        println!("  {:>9}  {}", gb(s.size), s.id);
+    }
+    println!("\nYOU COULD GET BACK");
+    for t in lib.tips(&apps, &left) {
+        println!("  {:>9}  {} ({} picked)", gb(t.size), t.id, gb(t.picked));
+        for i in t.items.iter().take(6) {
+            println!("      {} {:>9}  {} | {}", if i.picked { "x" } else { " " }, gb(i.size), i.name, i.path.replace(&home, "~"));
+        }
     }
 }

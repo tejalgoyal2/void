@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- **Free up space** is now one list with tick boxes: temporary files, build folders, old installers, device backups, big files you haven't opened in a year, and what deleted apps left behind. Only things that come back by themselves are ticked for you
+- **Uninstall apps**: removes an app with its settings, caches and background helpers. It asks an open app to quit first, and never ticks anything another app shares
+- **Put back** undoes the last removal, and **Empty Trash** gets the space back without leaving Void
+- Things that need your password can go too. macOS asks for it, Void never sees it
+- **Stats**: CPU, GPU, RAM, GPU RAM, charging, heat and the frame rate of each screen. Nothing is read until you press Start
+- **Game overlay**: those numbers in a small box on top of any app, full-screen games included. ⌃⌥V shows or hides it, and you choose the numbers, the corner and the screen
+- Void stays in the menu bar, with free space and stats when you open its menu. You can turn that off
+- External drives show what they are and how much is free, always apart from your Mac
+- Three themes: Terminal, Black and Light
+
 ## 0.3.0
 
 - New layout built around one question: what's filling my Mac, and can I remove it?

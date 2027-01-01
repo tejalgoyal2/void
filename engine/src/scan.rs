@@ -23,11 +23,14 @@ pub struct BigFile {
     pub changed: i64,
 }
 
+#[derive(Default)]
 pub struct Node {
     pub name: String,
     pub size: u64,
     pub files: u64,
+    /// Latest change anywhere inside, and among the files right here.
     pub newest: i64,
+    pub own: i64,
     pub locked: bool,
     pub dirs: Vec<Node>,
     pub big: Vec<BigFile>,
@@ -61,7 +64,7 @@ pub fn scan_at(root: &Path, progress: &Progress) -> Node {
 }
 
 fn walk(path: &Path, name: String, dev: u64, seen: &Mutex<HashSet<u64>>, p: &Progress) -> Node {
-    let mut node = Node { name, size: 0, files: 0, newest: 0, locked: false, dirs: Vec::new(), big: Vec::new() };
+    let mut node = Node { name, ..Node::default() };
     let Ok(entries) = fs::read_dir(path) else {
         node.locked = true;
         p.locked.fetch_add(1, Relaxed);
@@ -83,6 +86,7 @@ fn walk(path: &Path, name: String, dev: u64, seen: &Mutex<HashSet<u64>>, p: &Pro
             continue;
         }
         let bytes = on_disk(&m);
+        node.own = node.own.max(m.mtime());
         node.size += bytes;
         node.files += 1;
         p.files.fetch_add(1, Relaxed);
@@ -200,7 +204,7 @@ impl Node {
             }
         } else {
             let at = self.dirs.iter().position(|d| d.name == *first).unwrap_or_else(|| {
-                self.dirs.push(Node { name: first.to_string(), size: 0, files: 0, newest: 0, locked: false, dirs: Vec::new(), big: Vec::new() });
+                self.dirs.push(Node { name: first.to_string(), ..Node::default() });
                 self.dirs.len() - 1
             });
             self.dirs[at].put(rest, taken);
@@ -227,6 +231,34 @@ pub fn space(path: &str) -> (u64, u64) {
 pub struct Drive {
     pub name: String,
     pub path: String,
+    /// "External SSD", "SD card" and so on.
+    pub kind: &'static str,
+    pub total: u64,
+    pub free: u64,
+}
+
+/// What sort of drive this is. Asking takes a moment, so each is asked about once.
+fn kind(path: &str) -> &'static str {
+    static KNOWN: std::sync::Mutex<Vec<(String, &str)>> = std::sync::Mutex::new(Vec::new());
+    if let Some((_, kind)) = KNOWN.lock().unwrap().iter().find(|(p, _)| p == path) {
+        return kind;
+    }
+    let out = std::process::Command::new("/usr/sbin/diskutil").args(["info", "-plist", path]).output();
+    let info = out.ok().and_then(|o| plist::Value::from_reader(std::io::Cursor::new(o.stdout)).ok());
+    let kind = info.as_ref().and_then(|v| v.as_dictionary()).map_or("External drive", named);
+    KNOWN.lock().unwrap().push((path.to_string(), kind));
+    kind
+}
+
+fn named(d: &plist::Dictionary) -> &'static str {
+    let yes = |key| d.get(key).and_then(|v| v.as_boolean()).unwrap_or(false);
+    match d.get("BusProtocol").and_then(|v| v.as_string()).unwrap_or_default() {
+        "Disk Image" => "Disk image",
+        "Secure Digital" => "SD card",
+        _ if yes("Internal") => "Internal drive",
+        _ if yes("SolidState") => "External SSD",
+        _ => "External drive",
+    }
 }
 
 pub fn drives() -> Vec<Drive> {
@@ -248,7 +280,7 @@ pub fn drives() -> Vec<Drive> {
             // Network shares are left out: slow, and not your storage.
             let shown = flags & libc::MNT_DONTBROWSE == 0 && flags & libc::MNT_LOCAL != 0;
             let name = path.strip_prefix("/Volumes/")?.to_string();
-            shown.then_some(Drive { name, path })
+            shown.then(|| Drive { name, kind: kind(&path), path, total: m.f_blocks * m.f_bsize as u64, free: m.f_bavail * m.f_bsize as u64 })
         })
         .collect()
 }

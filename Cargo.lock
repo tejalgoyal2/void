@@ -688,12 +688,14 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
 name = "engine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "core-foundation",
  "libc",
  "plist",
  "rayon",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3355,10 +3357,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "void"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block2",
  "engine",
+ "libc",
+ "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "serde",

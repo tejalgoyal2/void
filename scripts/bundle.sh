@@ -28,7 +28,11 @@ cat > "$app/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSRemovableVolumesUsageDescription</key><string>Void reads names and sizes on a drive you choose to scan. It never changes anything.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Void reads names and sizes on a drive you choose to look at.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Void asks Finder to empty the Trash, and to move things that need your password.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>So Void can add up what's on your Desktop. It only reads names and sizes.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>So Void can add up what's in Documents. It only reads names and sizes.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>So Void can add up what's in Downloads. It only reads names and sizes.</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict></plist>
 PLIST

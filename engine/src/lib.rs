@@ -3,9 +3,11 @@
 pub mod apps;
 pub mod files;
 pub mod know;
-pub mod overview;
+pub mod live;
 pub mod remove;
 pub mod scan;
+pub mod tips;
+pub mod uninstall;
 
 use apps::App;
 use know::{Info, Safety};
@@ -73,21 +75,6 @@ pub struct Folder {
 }
 
 #[derive(Serialize)]
-pub struct Part {
-    pub path: String,
-    pub size: u64,
-    pub title: String,
-    pub safety: Safety,
-}
-
-#[derive(Serialize)]
-pub struct Group {
-    pub name: String,
-    pub size: u64,
-    pub parts: Vec<Part>,
-}
-
-#[derive(Serialize)]
 pub struct Details {
     pub info: Info,
     pub size: u64,
@@ -102,25 +89,17 @@ pub struct Details {
 
 const SHOWN_FILES: usize = 100;
 
-/// Tools that aren't an app in /Applications, or keep data somewhere unexpected.
-const TOOLS: &[(&str, &[&str])] = &[
-    ("Docker", &["~/.docker", "~/Library/Containers/com.docker.docker", "~/Library/Application Support/com.docker.install"]),
-    ("Ollama", &["~/.ollama"]),
-    ("Miniconda (Python)", &["~/miniconda3"]),
-    ("Rust", &["~/.rustup", "~/.cargo"]),
-    ("Homebrew", &["/opt/homebrew", "/usr/local/Homebrew", "/usr/local/Cellar", "/usr/local/Caskroom", "~/Library/Caches/Homebrew"]),
-    ("npm", &["~/.npm"]),
-    ("Claude", &["~/.claude", "~/Library/Application Support/Claude"]),
-    ("Go", &["~/go", "~/Library/Caches/go-build"]),
-];
-
 impl Library {
     /// The Mac's own disk.
     pub fn mac(home: &str, root: Node) -> Self {
         Library {
             home: home.to_string(),
             root,
-            apps: apps::installed(home),
+            apps: {
+                let mut apps = apps::installed(home);
+                apps::look_closer(&mut apps);
+                apps
+            },
             prefix: String::new(),
             base: scan::DATA.to_string(),
             system: scan::system_bytes(),
@@ -171,13 +150,21 @@ impl Library {
         let parts = self.parts(path).unwrap_or_default();
         self.root.replace(&parts, fresh);
         if self.prefix.is_empty() {
-            self.apps = apps::installed(&self.home);
+            self.apps.retain(|a| std::path::Path::new(&a.path).exists());
         }
         Rescan { before, after, gone }
     }
 
     pub fn refusal(&self, path: &str) -> Option<&'static str> {
         remove::refusal(path, &self.home, &self.apps, &self.prefix)
+    }
+
+    /// Notice apps that were added or put back since the scan.
+    pub fn find_new_apps(&mut self) {
+        let mut new = apps::installed(&self.home);
+        new.retain(|a| !self.apps.iter().any(|b| b.path == a.path));
+        apps::look_closer(&mut new);
+        self.apps.append(&mut new);
     }
 
     /// Keep the totals right after `path` was moved to `landed`, in the Trash.
@@ -189,7 +176,7 @@ impl Library {
             self.root.put(&to, taken);
         }
         if self.prefix.is_empty() {
-            self.apps = apps::installed(&self.home);
+            self.apps.retain(|a| std::path::Path::new(&a.path).exists());
         }
     }
 
@@ -240,93 +227,6 @@ impl Library {
             hidden_count: rest.len() as u64,
             hidden_size: rest.iter().map(|f| f.1).sum(),
         })
-    }
-
-    /// Everything that belongs to each app, added together.
-    pub fn groups(&self) -> Vec<Group> {
-        let mut groups: HashMap<String, Vec<Part>> = HashMap::new();
-        let mut taken = std::collections::HashSet::new();
-        let mut add = |name: &str, path: String, size: u64, groups: &mut HashMap<String, Vec<Part>>| {
-            if size > 0 && taken.insert(path.clone()) {
-                groups.entry(name.to_string()).or_default().push(Part { path, size, title: String::new(), safety: Safety::Unknown });
-            }
-        };
-
-        for (name, paths) in TOOLS {
-            for p in *paths {
-                let path = p.replacen('~', &self.home, 1);
-                if let Some(n) = self.root.find(&path) {
-                    add(name, path, n.size, &mut groups);
-                }
-            }
-        }
-        for app in &self.apps {
-            if app.path.starts_with("/System/") {
-                continue;
-            }
-            if let Some(n) = self.root.find(&app.path) {
-                add(&app.name, app.path.clone(), n.size, &mut groups);
-            }
-        }
-        for library in [format!("{}/Library", self.home), "/Library".to_string()] {
-            for bucket in ["Application Support", "Caches", "Containers", "Group Containers", "Logs", "WebKit", "HTTPStorages"] {
-                let base = format!("{library}/{bucket}");
-                let Some(node) = self.root.find(&base) else { continue };
-                for child in &node.dirs {
-                    if child.name.to_lowercase().starts_with("com.apple.") {
-                        continue;
-                    }
-                    if let Some(app) = apps::owner(&child.name, &self.apps) {
-                        add(&app.name, format!("{base}/{}", child.name), child.size, &mut groups);
-                    }
-                }
-            }
-        }
-
-        let mut out: Vec<Group> = groups
-            .into_iter()
-            .map(|(name, mut parts)| {
-                parts.sort_by(|a, b| b.size.cmp(&a.size));
-                for p in &mut parts {
-                    let info = know::explain(&p.path, &self.home, &self.apps);
-                    (p.title, p.safety) = (info.title, info.safety);
-                }
-                Group { name, size: parts.iter().map(|p| p.size).sum(), parts }
-            })
-            .collect();
-        out.sort_by(|a, b| b.size.cmp(&a.size));
-        out
-    }
-
-    /// Big folders that come back by themselves or can be downloaded again.
-    pub fn easy_wins(&self) -> Vec<Item> {
-        let mut found = Vec::new();
-        self.hunt(&self.root, String::new(), &mut found);
-        found.sort_by(|a, b| b.size.cmp(&a.size));
-        found.truncate(40);
-        found
-    }
-
-    fn hunt(&self, node: &Node, path: String, found: &mut Vec<Item>) {
-        for child in node.dirs.iter().filter(|d| d.size >= 100_000_000) {
-            let child_path = format!("{path}/{}", child.name);
-            match know::direct(&child_path, &self.home, &self.apps) {
-                Some((i, false)) if matches!(i.safety, Safety::Clear | Safety::Redownload) => {
-                    found.push(Item {
-                        name: child.name.clone(),
-                        path: child_path,
-                        size: child.size,
-                        is_dir: true,
-                        locked: false,
-                        title: i.title,
-                        safety: i.safety,
-                    });
-                }
-                // Never offer up the insides of an app.
-                _ if child.name.ends_with(".app") => {}
-                _ => self.hunt(child, child_path, found),
-            }
-        }
     }
 
     pub fn details(&self, path: &str) -> Details {

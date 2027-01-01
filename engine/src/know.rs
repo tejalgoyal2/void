@@ -161,6 +161,11 @@ const PROJECT: &[(&str, &str, Rule)] = &[
     ("__pycache__", "", rule!("", "Python cache", "Pre-compiled Python files.", Clear, "Nothing breaks.", "Automatic.")),
 ];
 
+/// Downloads or build output that a project can make again.
+pub fn is_project_folder(name: &str) -> bool {
+    PROJECT.iter().any(|(folder, _, _)| *folder == name)
+}
+
 const BUCKETS: &[&str] = &[
     "Caches", "Containers", "Group Containers", "Application Support", "Logs", "Preferences",
     "Saved Application State", "HTTPStorages", "WebKit", "Application Scripts",

@@ -5,8 +5,8 @@
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Void", "theme": "Dark", "backgroundColor": "#050805", "width": 1100, "height": 740, "minWidth": 800, "minHeight": 520 }],
-    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'" }
+    "windows": [],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
   },
   "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.png"] }
 }
